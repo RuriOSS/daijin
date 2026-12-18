@@ -1,8 +1,8 @@
 Package: daijin
 Architecture: [arch]
 Installed-Size: [size]
-Maintainer: Moe-hacker
+Maintainer: RuriOSS
 Version: 1.5
-Homepage: https://github.com/Moe-hacker/daijin
+Homepage: https://github.com/RuriOSS/daijin
 Depends: tsu, coreutils, p7zip, tar, unzip, zip, git, wget, dpkg, curl, nano, proot, axel, termux-tools, util-linux, pv, gawk, file
 Description: Run linux with chroot-unshare/proot on your Android phone,safely and easy.

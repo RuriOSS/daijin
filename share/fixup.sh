@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # This file is part of termux-container.
 #
-# Copyright (c) 2023 Moe-hacker
+# Copyright (c) 2023 RuriOSS
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -19,7 +19,60 @@
 #
 #
 # Fix `command not found`
-PATH=$PATH:"/bin:/sbin:/usr/bin"
+PATH=$PATH:"/bin:/sbin:/usr/bin:/usr/sbin"
+# Fall back to busybox addgroup/adduser on distributions without shadow-utils
+# (such as Alpine).
+if ! command -v groupadd >/dev/null 2>&1; then
+  if command -v addgroup >/dev/null 2>&1; then
+    groupadd() {
+      _name=""
+      _gid=""
+      while [ "$#" -gt 0 ]; do
+        case "$1" in
+          -g) _gid="$2"; shift 2 ;;
+          -*) shift ;;
+          *) _name="$1"; shift ;;
+        esac
+      done
+      [ -n "$_name" ] || return 1
+      if [ -n "$_gid" ]; then
+        addgroup -g "$_gid" "$_name" >/dev/null 2>&1
+      else
+        addgroup "$_name" >/dev/null 2>&1
+      fi
+    }
+  else
+    groupadd() { return 0; }
+  fi
+fi
+if ! command -v usermod >/dev/null 2>&1; then
+  if command -v adduser >/dev/null 2>&1; then
+    usermod() {
+      _user=""
+      _groups=""
+      while [ "$#" -gt 0 ]; do
+        case "$1" in
+          -a) shift ;;
+          -G) _groups="$2"; shift 2 ;;
+          -g) shift 2 ;;
+          -*) shift ;;
+          *) _user="$1"; shift ;;
+        esac
+      done
+      [ -n "$_user" ] || return 1
+      [ -n "$_groups" ] || return 1
+      _old_ifs=$IFS
+      IFS=,
+      for _group in $_groups; do
+        adduser "$_user" "$_group" >/dev/null 2>&1 || true
+      done
+      IFS=$_old_ifs
+      return 0
+    }
+  else
+    usermod() { return 1; }
+  fi
+fi
 # Fix networking and other permission issues on Android.
 # From Tmoe: https://github.com/2moe/Tmoe
 groupadd aid_system -g 1000 || groupadd aid_system -g 1074
@@ -143,4 +196,4 @@ chmod 777 /bin/su
 rm -f /etc/resolv.conf >>/dev/null 2>&1
 echo nameserver 8.8.8.8 >>/etc/resolv.conf
 echo nameserver 114.114.114.114 >>/etc/resolv.conf
-printf "\033[33mFor alpine linux, there might be errors, do not care\n"
+printf "\033[33mFixup complete\n"

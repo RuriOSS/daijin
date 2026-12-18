@@ -1,4 +1,5 @@
-# Copyright 2024 moe-hacker
+#!/usr/bin/env bash
+# Copyright 2024 RuriOSS
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -13,70 +14,67 @@
 # limitations under the License.
 #
 
-# Install dependencies.
-printf "\033[1;38;2;254;228;208m"
-printf "Install dependencies.\n"
-printf "\033[0m"
-sleep 1
-pkg install ndk-multilib-native-static tsu coreutils p7zip gettext tar unzip zip git wget dpkg curl nano proot axel termux-tools util-linux pv gawk clang ndk-sysroot ndk-multilib libc-client-static libcap-static binutils libseccomp-static golang make
-# Update submodule.
-printf "\033[1;38;2;254;228;208m"
-printf "Init submodules.\n"
-printf "\033[0m"
-sleep 1
-git submodule update --init
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$ROOT_DIR"
+
+BUILD_DIR="$ROOT_DIR/build"
+CPP_BUILD_DIR="$ROOT_DIR/build-cpp"
+cleanup() {
+  rm -rf "$BUILD_DIR" "$CPP_BUILD_DIR"
+}
+trap cleanup EXIT
+
+THEME="$(printf '\033[1;38;2;254;228;208m')"
+RESET="$(printf '\033[0m')"
+
+# Install build dependencies.
+export DEBIAN_FRONTEND=noninteractive
+printf '%s%s\n%s\n' "$THEME" "Install dependencies." "$RESET"
+pkg install -y coreutils tar xz-utils dpkg clang make cmake
+
 # Start build.
-printf "\033[1;38;2;254;228;208m"
-printf "Build.\n"
-printf "\033[0m"
-sleep 1
-# Create build dir.
-mkdir build
-mkdir build/DEBIAN
-mkdir -p build/data/data/com.termux/files/usr/bin
-mkdir -p build/data/data/com.termux/files/usr/share
-mkdir -p build/data/data/com.termux/files/usr/share/daijin/proc/
-mkdir -p build/data/data/com.termux/files/usr/etc
-# Copy dpkg config file.
-cp -r dpkg-conf/* build/DEBIAN/
-chmod -R 755 build/DEBIAN
-# Compile rurima.
-cd src/rurima
-git submodule update --init
-./configure -s
-make
-cp rurima ../../build/data/data/com.termux/files/usr/bin/
-echo "echo -e \"\033[33mruri is built-in in rurima now, please use \033[32mrurima r\033[33m instead\033[0m\"" >../../build/data/data/com.termux/files/usr/bin/ruri
-chmod 777 ../../build/data/data/com.termux/files/usr/bin/ruri
-# Copy rootfstool.
-cd ../rootfstool
-termux-fix-shebang rootfstool
-cp rootfstool ../../build/data/data/com.termux/files/usr/bin/
-# Return to root dir.
-cd ../..
-# Copy rurima config file.
-cp src/rurima.conf build/data/data/com.termux/files/usr/etc/rurima.conf
+printf '%s%s\n%s\n' "$THEME" "Build." "$RESET"
+rm -rf "$BUILD_DIR" "$CPP_BUILD_DIR"
+
+# Create package staging directory.
+mkdir -p \
+  "$BUILD_DIR/DEBIAN" \
+  "$BUILD_DIR/data/data/com.termux/files/usr/bin" \
+  "$BUILD_DIR/data/data/com.termux/files/usr/share/daijin/proc" \
+  "$BUILD_DIR/data/data/com.termux/files/usr/etc"
+
+# Copy dpkg metadata.
+cp -r dpkg-conf/. "$BUILD_DIR/DEBIAN/"
+chmod -R 755 "$BUILD_DIR/DEBIAN"
+arch="$(dpkg --print-architecture)"
+
+# Build the C++ daijin binary.
+cmake -S "$ROOT_DIR" -B "$CPP_BUILD_DIR" -DCMAKE_BUILD_TYPE=Release
+cmake --build "$CPP_BUILD_DIR" -j"$(nproc)"
+cp "$CPP_BUILD_DIR/daijin" \
+  "$BUILD_DIR/data/data/com.termux/files/usr/bin/daijin"
+rm -rf "$CPP_BUILD_DIR"
+
 # Decompress dummy files of procfs.
-tar -xf src/share/proc.tar.xz -C build/data/data/com.termux/files/usr/share/daijin/proc/
-# Copy shared sh script.
-cp src/share/*.sh build/data/data/com.termux/files/usr/share/daijin/
-# Copy daijin main script.
-cp src/daijin build/data/data/com.termux/files/usr/bin/
-# Fix permission.
-chmod 777 build/data/data/com.termux/files/usr/bin/*
-chmod 777 build/data/data/com.termux/files/usr/share/daijin/*.sh
-cd build
+tar -xf "$ROOT_DIR/share/proc.tar.xz" \
+  -C "$BUILD_DIR/data/data/com.termux/files/usr/share/daijin/proc/"
+
+# Copy the in-container fixup script (also embedded into the C++ binary).
+cp "$ROOT_DIR/share/fixup.sh" \
+  "$BUILD_DIR/data/data/com.termux/files/usr/share/daijin/fixup.sh"
+
+# Fix permissions.
+chmod 755 "$BUILD_DIR/data/data/com.termux/files/usr/bin/"*
+chmod 755 "$BUILD_DIR/data/data/com.termux/files/usr/share/daijin/"*.sh
+
 # Set build info.
-size=$(du -s . | awk '{printf $1}')
-sed -i "s/\[size\]/${size}/" DEBIAN/control
-arch=$(dpkg --print-architecture)
-sed -i "s/\[arch\]/${arch}/" DEBIAN/control
+size="$(du -sk "$BUILD_DIR" | awk '{print $1}')"
+sed -i "s/\[size\]/${size}/" "$BUILD_DIR/DEBIAN/control"
+sed -i "s/\[arch\]/${arch}/" "$BUILD_DIR/DEBIAN/control"
+
 # Build deb.
-dpkg -b . ../daijin-${arch}.deb
-# Clean.
-cd ..
-rm -rf build
-# Done.
-printf "\033[1;38;2;254;228;208m"
-printf "Build done, package: daijin-${arch}.deb\n"
-printf "\033[0m"
+dpkg-deb --build "$BUILD_DIR" "$ROOT_DIR/daijin-${arch}.deb"
+
+printf '%s%s\n%s\n' "$THEME" "Build done, package: daijin-${arch}.deb" "$RESET"
