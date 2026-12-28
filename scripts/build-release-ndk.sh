@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds daijin with the Android NDK, then a Termux .deb package is assembled.
+# Builds daijin with the Android NDK and Bazel, then assembles a Termux .deb.
 #
 # Usage: scripts/build-release-ndk.sh <termux-arch> <android-abi>
 #   e.g. scripts/build-release-ndk.sh aarch64 arm64-v8a
@@ -20,9 +20,13 @@ cd "$ROOT_DIR"
 case "$TERMUX_ARCH" in
   aarch64)
     ANDROID_TRIPLE="aarch64-linux-android"
+    BAZEL_CPU="aarch64"
+    BAZEL_PLATFORM="//:target_aarch64"
     ;;
   x86_64)
     ANDROID_TRIPLE="x86_64-linux-android"
+    BAZEL_CPU="k8"
+    BAZEL_PLATFORM="//:target_x86_64"
     ;;
   *)
     echo "error: unsupported architecture: $TERMUX_ARCH" >&2
@@ -34,13 +38,13 @@ find_ndk() {
   local candidate
   for candidate in "${ANDROID_NDK_LATEST_HOME:-}" "${ANDROID_NDK_HOME:-}" \
                    "${ANDROID_NDK_ROOT:-}" "${ANDROID_NDK:-}"; do
-    if [ -n "$candidate" ] && [ -f "$candidate/build/cmake/android.toolchain.cmake" ]; then
+    if [ -n "$candidate" ] && [ -d "$candidate/toolchains/llvm/prebuilt" ]; then
       echo "$candidate"
       return 0
     fi
   done
   for candidate in $(ls -d /usr/local/lib/android/sdk/ndk/* 2>/dev/null | sort -V | tail -1); do
-    if [ -f "$candidate/build/cmake/android.toolchain.cmake" ]; then
+    if [ -d "$candidate/toolchains/llvm/prebuilt" ]; then
       echo "$candidate"
       return 0
     fi
@@ -55,40 +59,70 @@ if [ -z "$NDK" ]; then
 fi
 echo "Using Android NDK: $NDK"
 
+NDK_BIN="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+NDK_CLANG="$NDK_BIN/${ANDROID_TRIPLE}${API_LEVEL}-clang"
+NDK_CLANGXX="$NDK_BIN/${ANDROID_TRIPLE}${API_LEVEL}-clang++"
+NDK_AR="$NDK_BIN/llvm-ar"
+for tool in "$NDK_CLANG" "$NDK_CLANGXX" "$NDK_AR"; do
+  if [ ! -x "$tool" ]; then
+    echo "error: NDK tool not found: $tool" >&2
+    exit 1
+  fi
+done
+
 WORK_DIR="$ROOT_DIR/build-ndk-$TERMUX_ARCH"
-STAGE_DIR="$ROOT_DIR/build-deb-$TERMUX_ARCH"
-rm -rf "$WORK_DIR" "$STAGE_DIR"
+rm -rf "$WORK_DIR"
 cleanup() {
-  rm -rf "$WORK_DIR" "$STAGE_DIR"
+  rm -rf "$WORK_DIR"
 }
 trap cleanup EXIT
 
 mkdir -p "$WORK_DIR"
 
-echo "Building daijin..."
-cmake -S "$ROOT_DIR" -B "$WORK_DIR/daijin" \
-  -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
-  -DANDROID_ABI="$ANDROID_ABI" \
-  -DANDROID_PLATFORM="android-$API_LEVEL" \
-  -DANDROID_STL=c++_static \
-  -DCMAKE_BUILD_TYPE=Release
-cmake --build "$WORK_DIR/daijin" -j"$(nproc)"
+# Bazel's local C/C++ toolchain is selected through CC. This wrapper uses the
+# NDK C driver for C sources, the C++ driver for C++ sources and links, and
+# leaves probing invocations on the C driver.
+CC_WRAPPER="$WORK_DIR/android-clang"
+cat > "$CC_WRAPPER" <<EOF
+#!/bin/sh
+set -eu
+clang="$NDK_CLANG"
+clangxx="$NDK_CLANGXX"
+has_c=0
+has_cxx=0
+for arg in "\$@"; do
+  case "\$arg" in
+    -xc++|*.cc|*.cpp|*.cxx|*.C) has_cxx=1 ;;
+    *.c) has_c=1 ;;
+  esac
+done
+if [ "\$has_cxx" = 1 ]; then
+  exec "\$clangxx" "\$@"
+fi
+if [ "\$has_c" = 1 ]; then
+  exec "\$clang" "\$@"
+fi
+# Link actions (often using @params response files) and generic compiler
+# probes default to the C++ driver so libc++ is linked in automatically.
+exec "\$clangxx" "\$@"
+EOF
+chmod 755 "$CC_WRAPPER"
 
-# Assemble the Termux package layout.
-PREFIX_DIR="$STAGE_DIR/data/data/com.termux/files/usr"
-mkdir -p "$STAGE_DIR/DEBIAN" \
-  "$PREFIX_DIR/bin"
-cp -r dpkg-conf/* "$STAGE_DIR/DEBIAN/"
-chmod -R 755 "$STAGE_DIR/DEBIAN"
-
-cp "$WORK_DIR/daijin/daijin" "$PREFIX_DIR/bin/daijin"
-
-chmod 755 "$PREFIX_DIR"/bin/*
-
-size="$(du -s "$STAGE_DIR" | awk '{print $1}')"
-sed -i "s/\[size\]/${size}/" "$STAGE_DIR/DEBIAN/control"
-sed -i "s/\[arch\]/${TERMUX_ARCH}/" "$STAGE_DIR/DEBIAN/control"
+echo "Building daijin package..."
+bazel build //:daijin-deb \
+  --compilation_mode=opt \
+  --linkopt=-s \
+  --cpu="$BAZEL_CPU" \
+  --platforms="$BAZEL_PLATFORM" \
+  --symlink_prefix="$WORK_DIR/bazel-" \
+  --repo_env=CC="$CC_WRAPPER" \
+  --repo_env=AR="$NDK_AR" \
+  --repo_env=BAZEL_TARGET_CPU="$BAZEL_CPU" \
+  --repo_env=BAZEL_TARGET_LIBC=bionic \
+  --repo_env=BAZEL_TARGET_SYSTEM=android \
+  --repo_env=BAZEL_LINKLIBS=-lm \
+  --repo_env=BAZEL_CXXOPTS=-std=c++17
 
 mkdir -p "$ROOT_DIR/dist"
-dpkg-deb --build "$STAGE_DIR" "$ROOT_DIR/dist/daijin-${TERMUX_ARCH}.deb"
+cp "$WORK_DIR/bazel-bin/daijin.deb" "$ROOT_DIR/dist/daijin-${TERMUX_ARCH}.deb"
 echo "Built $ROOT_DIR/dist/daijin-${TERMUX_ARCH}.deb"

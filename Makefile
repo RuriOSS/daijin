@@ -12,11 +12,14 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-.PHONY: all build format
+.PHONY: all build deb format
 all: build
-# Just call build.sh.
+# Build daijin with Bazel.
 build:
-	./build.sh
+	bazel build //:daijin --compilation_mode=opt --linkopt=-s
+# Build the Termux .deb package with Bazel.
+deb:
+	bazel build //:daijin-deb --compilation_mode=opt --linkopt=-s
 # Format script.
 format:
 	shfmt -i 2 -w share/*.sh

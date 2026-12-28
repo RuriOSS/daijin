@@ -1,0 +1,4 @@
+exports_files(
+    ["mkdeb.sh"],
+    visibility = ["//visibility:public"],
+)

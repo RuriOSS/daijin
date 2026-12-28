@@ -1,8 +1,0 @@
-Package: daijin
-Architecture: [arch]
-Installed-Size: [size]
-Maintainer: RuriOSS
-Version: 1.5
-Homepage: https://github.com/RuriOSS/daijin
-Depends: coreutils, curl, proot, psmisc
-Description: Run linux with proot on your Android phone,safely and easy.

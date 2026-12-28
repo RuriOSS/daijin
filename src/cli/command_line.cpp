@@ -69,6 +69,9 @@ int HandleInstall(const std::vector<std::string> &Rest) {
     throw std::runtime_error("install requires a source: docker or lxc");
   }
   Request.Name = Trimmed(Parsed, "--name");
+  if (Parsed.Has("--name") && Request.Name.empty()) {
+    throw std::runtime_error("Invalid container name: " + Request.Name);
+  }
   CreateRequest CreateRequest;
   CreateRequest.Rootfs = Request;
   CreateRequest.Backend = Trimmed(Parsed, "--backend", "proot");

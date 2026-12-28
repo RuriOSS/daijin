@@ -24,11 +24,15 @@ using ArchiveReadCallback = std::function<ssize_t(char *, size_t)>;
 
 // Extracts a tar archive (optionally compressed) into Destination.
 // The callback returns bytes read, 0 on EOF, or -1 on error.
+// When handleWhiteouts is true, OCI/Docker whiteout entries (.wh.*) are
+// applied instead of being extracted as regular files.
 void ExtractArchive(const ArchiveReadCallback &Read,
-                    const std::string &Destination);
+                    const std::string &Destination,
+                    bool HandleWhiteouts = false);
 
 // Extracts a tar archive (optionally compressed) held in memory.
 void ExtractArchiveFromMemory(const void *Data, size_t Size,
-                              const std::string &Destination);
+                              const std::string &Destination,
+                              bool HandleWhiteouts = false);
 
 } // namespace Daijin

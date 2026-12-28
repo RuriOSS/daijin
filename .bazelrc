@@ -1,0 +1,13 @@
+# C++ standard used by daijin and libdfmt.
+build --cxxopt=-std=c++17
+build --host_cxxopt=-std=c++17
+
+# Disable gettext lookups in the BCR xz build; libarchive does not need them.
+build --copt=-DTUKLIB_GETTEXT=0
+build --host_copt=-DTUKLIB_GETTEXT=0
+
+# Preserve host PATH so tools in Termux $PREFIX/bin are found in actions.
+build --action_env=PATH
+
+# Default target platform for Termux aarch64 builds.
+build --platforms=//:target_aarch64

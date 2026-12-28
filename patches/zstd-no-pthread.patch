@@ -1,0 +1,8 @@
+--- a/BUILD.bazel
++++ b/BUILD.bazel
+@@ -61,4 +61 @@
+-    linkopts = select({
+-        "@platforms//os:windows": [],
+-        "//conditions:default": ["-pthread"],
+-    }),
++    linkopts = [],

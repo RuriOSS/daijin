@@ -1,0 +1,26 @@
+--- a/BUILD.bazel
++++ b/BUILD.bazel
+@@ -2,0 +3,5 @@
++
++exports_files(
++    ["contrib/android/include/android_lf.h"],
++    visibility = ["//visibility:public"],
++)
+--- a/libarchive/BUILD.bazel
++++ b/libarchive/BUILD.bazel
+@@ -9,0 +10 @@
++    includes = ["../contrib/android/include"],
+@@ -16,0 +18 @@
++        "//:contrib/android/include/android_lf.h",
+--- a/libarchive_bazel_generic_config.h
++++ b/libarchive_bazel_generic_config.h
+@@ -189,0 +190,9 @@
++
++#if defined(__ANDROID__)
++/* Not available in the Android NDK API 24 sysroot. */
++#undef HAVE_POSIX_SPAWNP
++#undef HAVE_LANGINFO_H
++#undef HAVE_NL_LANGINFO
++#undef HAVE_FUTIMES
++#undef HAVE_LUTIMES
++#endif
