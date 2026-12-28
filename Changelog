@@ -1,0 +1,12 @@
+Daijin 1.6
+==========
+
+- C++ implementation of the container manager (no interactive menu).
+- Explicit non-interactive commands: install, run, remove, register, list,
+  config, clean-rootfs and proot.
+- Embedded fixup script and procfs cache archive extracted in-process.
+- Built-in Docker registry and LXC image download support with mirror
+  configuration, SHA-256 layer verification and OCI/Docker whiteout handling.
+- Improved config quoting, container name validation and cleanup on failed
+  installs.
+- Updated Termux packaging and Android NDK release build workflow.

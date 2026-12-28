@@ -3,19 +3,37 @@
 # Notice:
 As we don't have maintainers for this project, this repo will be public archive.
 
-And, if you have any project that uses our projects, or you want to make your own contribution, feel free to contact moe-hacker@outlook.com
+And, if you have any project that uses our projects, or you want to make your own contribution, feel free to contact the RuriOSS maintainers
 
-We will keep working on [rurima](https://github.com/RuriOSS/rurima) so that it will finally be a fully replacement for daijin.
-# Good news:
-But the good news is, with rurima, you can just do `rurima pull hello-world ./test`, and it will automatically print the command to run the container.
-
-And, the only thing you might need is to run fixup.sh to fix the network problem.
 # Something might useful:
 Currently, the only useful things here are:
 
-[fixup.sh](src/share/fixup.sh) - a script to fixup the network issue in container.
+[fixup.sh](share/fixup.sh) - a script to fixup the network issue in container (embedded into the C++ binary at build time).
 
-[proot_start.sh](src/share/proot_start.sh) - a script to start the proot container.
+`daijin proot` - run a proot container; replaces the old `proot_start.sh`.
+
+# Command line usage:
+Daijin uses explicit non-interactive commands; the interactive menu has been removed.
+```
+daijin install docker <image> <tag> [--backend proot] [--name NAME]
+daijin install lxc <distro> <version> [--backend proot] [--name NAME]
+daijin list
+daijin run <name>
+daijin remove <name>
+daijin config <name> [--backend proot] [--extra-args "args"] [--container-dir PATH]
+daijin register <name> <path> [--backend proot]
+daijin clean-rootfs
+daijin proot -r <dir> [-e "extra args"] [COMMAND...]
+```
+The `proot` backend is used. The package depends on `proot`; run `daijin help` for details.
+
+# Mirror configuration:
+Mirror sources can be configured in `$PREFIX/etc/daijin/config.conf` (or `$HOME/.config/daijin/config.conf`):
+```
+docker_mirror=registry-1.docker.io
+lxc_mirror=images.linuxcontainers.org
+```
+Environment variables `DAIJIN_DOCKER_MIRROR` and `DAIJIN_LXC_MIRROR` take precedence over the config file.
 
 #TODO: dummy files used by proot container are too old.
 

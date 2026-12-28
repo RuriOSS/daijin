@@ -1,4 +1,4 @@
-# Copyright 2024 moe-hacker
+# Copyright 2024 RuriOSS
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -12,17 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-.PHONY: all build format update
+.PHONY: all build format
 all: build
 # Just call build.sh.
 build:
 	./build.sh
 # Format script.
 format:
-	shfmt -i 2 -w src/share/*.sh
+	shfmt -i 2 -w share/*.sh
 	shfmt -i 2 -w *.sh
-	shfmt -i 2 -w src/daijin
-# Update submodule.
-update:
-	cd src/rootfstool&&git pull git@github.com:moe-hacker/rootfstool main
-	cd src/rurima&&git pull git@github.com:moe-hacker/rurima main
