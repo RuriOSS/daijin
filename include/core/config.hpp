@@ -46,4 +46,7 @@ std::vector<std::string> ListContainerFiles();
 
 std::string ContainerDisplayName(const std::string &FileName);
 
+// Quotes and escapes a value for the shell-like key=value config format.
+std::string QuoteConfigValue(const std::string &Value);
+
 } // namespace Daijin

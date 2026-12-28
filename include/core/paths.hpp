@@ -24,7 +24,7 @@
 #endif
 
 #ifndef DAIJIN_VERSION
-#define DAIJIN_VERSION "1.5"
+#define DAIJIN_VERSION "1.6"
 #endif
 
 namespace Daijin::Paths {

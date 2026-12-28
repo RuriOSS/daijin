@@ -28,8 +28,16 @@ namespace Daijin {
 namespace {
 
 bool ValidContainerName(const std::string &Name) {
-  return !Name.empty() && Name.find('/') == std::string::npos && Name != "." &&
-         Name != "..";
+  if (Name.empty() || Name.find('/') != std::string::npos || Name == "." ||
+      Name == "..") {
+    return false;
+  }
+  for (unsigned char Ch : Name) {
+    if (Ch < 0x20 || Ch == 0x7f) {
+      return false;
+    }
+  }
+  return true;
 }
 
 bool ValidBackend(const std::string &Backend) {
@@ -42,12 +50,13 @@ std::string ConfigPathFor(const std::string &Name) {
 
 void RemoveProotContainer(const std::string &ConfigPath,
                           const ContainerConfig &Config) {
-  const std::string &Directory = Config.ContainerDir;
-  if (Directory.empty() || Directory == "/") {
+  std::filesystem::path Directory =
+      std::filesystem::path(Config.ContainerDir).lexically_normal();
+  if (Directory.empty() || !Directory.is_absolute() || Directory == "/") {
     throw std::runtime_error("Incorrect config");
   }
   (void)Run({"killall", "-9", "proot"});
-  (void)Run({"rm", "-rf", Directory});
+  (void)Run({"rm", "-rf", Directory.string()});
   (void)Run({"rm", ConfigPath});
 }
 
@@ -114,6 +123,9 @@ void RegisterContainer(const std::string &Name, const std::string &Path,
   if (Ec || !std::filesystem::exists(Canonical)) {
     throw std::runtime_error("Cannot find the path: " + Path);
   }
+  if (!std::filesystem::is_directory(Canonical)) {
+    throw std::runtime_error("Not a directory: " + Path);
+  }
   std::string ContainerDir = Canonical.string();
 
   MakeDirs(Paths::Containers);
@@ -122,8 +134,9 @@ void RegisterContainer(const std::string &Name, const std::string &Path,
     throw std::runtime_error("The name has already been taken: " + Name);
   }
 
-  WriteTextFile(ConfigPath, "backend=\"" + Backend + "\"\ncontainer_dir=\"" +
-                                ContainerDir + "\"\n");
+  WriteTextFile(ConfigPath, "backend=" + QuoteConfigValue(Backend) +
+                                "\ncontainer_dir=" +
+                                QuoteConfigValue(ContainerDir) + "\n");
   ChmodPath(ConfigPath, 0777);
   dfmt::Info() << "Registered container " << Name;
 }
@@ -150,9 +163,10 @@ void ConfigureContainer(const std::string &Name,
   if (!HasUpdate) {
     ContainerConfig Config;
     LoadContainerConfig(ConfigPath, Config);
-    std::cout << "backend=\"" << Config.Backend << "\"\n";
-    std::cout << "container_dir=\"" << Config.ContainerDir << "\"\n";
-    std::cout << "extra_args=\"" << Config.ExtraArgs << "\"\n";
+    std::cout << "backend=" << QuoteConfigValue(Config.Backend) << "\n";
+    std::cout << "container_dir=" << QuoteConfigValue(Config.ContainerDir)
+              << "\n";
+    std::cout << "extra_args=" << QuoteConfigValue(Config.ExtraArgs) << "\n";
     return;
   }
 

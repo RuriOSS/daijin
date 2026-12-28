@@ -19,6 +19,7 @@ namespace Daijin {
 
 void DownloadAndExtract(const std::string &Url, const std::string &Token,
                         const std::string &Dir, long long ExpectedSize,
-                        const std::string &ExpectedDigest);
+                        const std::string &ExpectedDigest,
+                        bool HandleWhiteouts = false);
 
 } // namespace Daijin

@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 cmake_minimum_required(VERSION 3.16)
-project(daijin VERSION 1.5 LANGUAGES C CXX)
+project(daijin VERSION 1.6 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -23,7 +23,7 @@ set(DAIJIN_PREFIX "/data/data/com.termux/files/usr" CACHE STRING
     "Install prefix used by the installed binary")
 set(DAIJIN_HOME "/data/data/com.termux/files/home" CACHE STRING
     "Termux home directory")
-set(DAIJIN_VERSION "1.5" CACHE STRING "Daijin version")
+set(DAIJIN_VERSION "1.6" CACHE STRING "Daijin version")
 
 set(DAIJIN_FIXUP_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/share/fixup.sh")
 set(DAIJIN_PROC_ARCHIVE "${CMAKE_CURRENT_SOURCE_DIR}/share/proc.tar.xz")

@@ -536,7 +536,7 @@ void PullDockerImage(const std::string &Image, const std::string &Tag,
     std::string Url = Mirror + "/v2/" + NormalizedImage + "/blobs/" +
                       Digest->String;
     DownloadAndExtract(Url, Token, ContainerDir, ExpectedSize,
-                       Digest->String);
+                       Digest->String, true);
   }
 }
 
@@ -592,16 +592,18 @@ void PullLxcImage(const std::string &Distro, const std::string &Version,
   };
   bool Fetched = false;
   std::string FetchError;
+  std::string EffectiveMirror = Mirror;
   try {
     ParseIndex(FetchIndex(Mirror));
     Fetched = true;
   } catch (const std::exception &Error) {
     FetchError = Error.what();
   }
-  if ((!Fetched || AvailableArches.empty()) && Mirror != OfficialMirror) {
+  if ((!Fetched || ImageDir.empty()) && Mirror != OfficialMirror) {
     try {
       ParseIndex(FetchIndex(OfficialMirror));
       Fetched = true;
+      EffectiveMirror = OfficialMirror;
     } catch (const std::exception &Error) {
       if (FetchError.empty()) {
         FetchError = Error.what();
@@ -636,7 +638,7 @@ void PullLxcImage(const std::string &Distro, const std::string &Version,
     throw std::runtime_error(Message);
   }
 
-  std::string Url = JoinUrl(Mirror, ImageDir);
+  std::string Url = JoinUrl(EffectiveMirror, ImageDir);
   if (!Url.empty() && Url.back() != '/') {
     Url.push_back('/');
   }

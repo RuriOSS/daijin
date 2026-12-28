@@ -19,6 +19,7 @@
 
 #include <algorithm>
 #include <ctime>
+#include <filesystem>
 #include <stdexcept>
 
 namespace Daijin {
@@ -30,8 +31,16 @@ std::string ReplaceSlashes(std::string Value) {
 }
 
 bool ValidContainerName(const std::string &Name) {
-  return !Name.empty() && Name.find('/') == std::string::npos && Name != "." &&
-         Name != "..";
+  if (Name.empty() || Name.find('/') != std::string::npos || Name == "." ||
+      Name == "..") {
+    return false;
+  }
+  for (unsigned char Ch : Name) {
+    if (Ch < 0x20 || Ch == 0x7f) {
+      return false;
+    }
+  }
+  return true;
 }
 
 } // namespace
@@ -61,16 +70,30 @@ PulledRootfs PullRootfs(const PullRequest &Request) {
     throw std::runtime_error("Invalid container name: " + Pulled.Name);
   }
   if (Pulled.Name.empty()) {
-    Pulled.Name = Pulled.Distro + "-" + Pulled.Version + "-" +
-                  std::to_string(std::time(nullptr));
+    const std::string Base = Pulled.Distro + "-" + Pulled.Version + "-";
+    std::time_t Stamp = std::time(nullptr);
+    do {
+      Pulled.Name = Base + std::to_string(Stamp++);
+    } while (PathExists(Paths::Rootfs + "/" + Pulled.Name) ||
+             PathExists(Paths::Containers + "/" + Pulled.Name + ".conf"));
   }
   Pulled.ContainerDir = Paths::Rootfs + "/" + Pulled.Name;
+  if (PathExists(Pulled.ContainerDir) ||
+      PathExists(Paths::Containers + "/" + Pulled.Name + ".conf")) {
+    throw std::runtime_error("The name has already been taken: " + Pulled.Name);
+  }
   MakeDirs(Paths::Rootfs);
 
-  if (Request.Source == RootfsSource::Docker) {
-    PullDockerImage(Request.Image, Request.Tag, Pulled.ContainerDir);
-  } else {
-    PullLxcImage(Request.Distro, Request.Version, Pulled.ContainerDir);
+  try {
+    if (Request.Source == RootfsSource::Docker) {
+      PullDockerImage(Request.Image, Request.Tag, Pulled.ContainerDir);
+    } else {
+      PullLxcImage(Request.Distro, Request.Version, Pulled.ContainerDir);
+    }
+  } catch (...) {
+    std::error_code Ec;
+    std::filesystem::remove_all(Pulled.ContainerDir, Ec);
+    throw;
   }
 
   return Pulled;

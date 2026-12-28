@@ -14,11 +14,13 @@
 #include "core/create.hpp"
 
 #include "system/filesystem.hpp"
+#include "core/config.hpp"
 #include "core/fixup.hpp"
 #include "core/paths.hpp"
 #include "backend/proot.hpp"
 #include "core/pull.hpp"
 
+#include <filesystem>
 #include <stdexcept>
 
 namespace Daijin {
@@ -35,11 +37,15 @@ void SetupProotContainer(const PulledRootfs &Pulled) {
   ProotOptions Options;
   Options.ContainerDir = Pulled.ContainerDir;
   Options.Command = {"/tmp/fixup.sh"};
-  (void)LaunchProot(Options, false);
+  int Status = LaunchProot(Options, false);
+  if (Status != 0) {
+    throw std::runtime_error("Container fixup failed with exit code " +
+                             std::to_string(Status));
+  }
 
   WriteTextFile(Paths::Containers + "/" + Pulled.Name + ".conf",
-                "backend=\"proot\"\ncontainer_dir=\"" + Pulled.ContainerDir +
-                    "\"\n");
+                "backend=\"proot\"\ncontainer_dir=" +
+                    QuoteConfigValue(Pulled.ContainerDir) + "\n");
 }
 
 } // namespace
@@ -53,8 +59,16 @@ void CreateContainer(const CreateRequest &Request) {
 
   PullRequest PullRequest = Request.Rootfs;
   PulledRootfs Pulled = PullRootfs(PullRequest);
-
-  SetupProotContainer(Pulled);
+  try {
+    SetupProotContainer(Pulled);
+  } catch (...) {
+    std::error_code Ec;
+    std::filesystem::remove_all(Pulled.ContainerDir, Ec);
+    Ec.clear();
+    std::filesystem::remove(Paths::Containers + "/" + Pulled.Name + ".conf",
+                            Ec);
+    throw;
+  }
 }
 
 } // namespace Daijin

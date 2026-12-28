@@ -23,6 +23,7 @@
 #include <cstring>
 #include <filesystem>
 #include <limits.h>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <sys/stat.h>
@@ -135,6 +136,110 @@ bool IsSafeRelativePath(const std::string &Path) {
   return true;
 }
 
+std::string NormalizeRelativePath(const std::string &Path) {
+  std::vector<std::string> Parts;
+  size_t Start = 0;
+  while (Start <= Path.size()) {
+    size_t End = Path.find('/', Start);
+    if (End == std::string::npos) {
+      End = Path.size();
+    }
+    if (End > Start) {
+      std::string Part = Path.substr(Start, End - Start);
+      if (Part != "." && !Part.empty()) {
+        Parts.push_back(Part);
+      }
+    }
+    if (End == Path.size()) {
+      break;
+    }
+    Start = End + 1;
+  }
+  std::string Out;
+  for (const auto &Part : Parts) {
+    if (!Out.empty()) {
+      Out.push_back('/');
+    }
+    Out += Part;
+  }
+  return Out;
+}
+
+struct Whiteout {
+  bool Opaque = false;
+  std::string Parent;
+  std::string Name;
+};
+
+bool IsWithinOrEqual(const std::filesystem::path &Root,
+                     const std::filesystem::path &Path) {
+  auto RootIt = Root.begin();
+  auto PathIt = Path.begin();
+  for (; RootIt != Root.end(); ++RootIt, ++PathIt) {
+    if (PathIt == Path.end() || *RootIt != *PathIt) {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool HasExtracted(const std::set<std::string> &Extracted,
+                  const std::string &Path) {
+  if (Extracted.find(Path) != Extracted.end()) {
+    return true;
+  }
+  std::string Prefix = Path + "/";
+  auto It = Extracted.lower_bound(Prefix);
+  return It != Extracted.end() &&
+         It->compare(0, Prefix.size(), Prefix) == 0;
+}
+
+void ApplyWhiteouts(const std::vector<Whiteout> &Whiteouts,
+                    const std::set<std::string> &Extracted) {
+  std::error_code Ec;
+  const std::filesystem::path Root =
+      std::filesystem::weakly_canonical(std::filesystem::current_path(Ec), Ec);
+  if (Ec) {
+    return;
+  }
+  for (const auto &Wh : Whiteouts) {
+    Ec.clear();
+    std::filesystem::path ParentFs =
+        Wh.Parent.empty() ? std::filesystem::path(".")
+                          : std::filesystem::path(Wh.Parent);
+    std::filesystem::path ResolvedParent =
+        std::filesystem::weakly_canonical(ParentFs, Ec);
+    if (Ec || !IsWithinOrEqual(Root, ResolvedParent)) {
+      continue;
+    }
+    if (Wh.Opaque) {
+      Ec.clear();
+      std::filesystem::directory_iterator It(ParentFs, Ec);
+      if (Ec) {
+        continue;
+      }
+      for (const auto &Entry : It) {
+        const std::string Name = Entry.path().filename().string();
+        const std::string Child =
+            Wh.Parent.empty() ? Name : Wh.Parent + "/" + Name;
+        if (HasExtracted(Extracted, Child)) {
+          continue;
+        }
+        std::error_code RemoveEc;
+        std::filesystem::remove_all(Entry.path(), RemoveEc);
+      }
+    } else {
+      const std::string Target =
+          Wh.Parent.empty() ? Wh.Name : Wh.Parent + "/" + Wh.Name;
+      if (HasExtracted(Extracted, Target)) {
+        continue;
+      }
+      std::error_code RemoveEc;
+      std::filesystem::remove_all(ParentFs / Wh.Name, RemoveEc);
+    }
+  }
+}
+
 void CopyHardlink(const std::string &Target, const std::string &Name,
                   mode_t Mode) {
   std::error_code Error;
@@ -161,7 +266,8 @@ void CopyHardlink(const std::string &Target, const std::string &Name,
   }
 }
 
-void ExtractReader(struct archive *Reader, const std::string &Destination) {
+void ExtractReader(struct archive *Reader, const std::string &Destination,
+                   bool HandleWhiteouts) {
   WorkingDirectory Cwd(Destination);
   struct archive *Writer = archive_write_disk_new();
   if (Writer == nullptr) {
@@ -176,6 +282,8 @@ void ExtractReader(struct archive *Reader, const std::string &Destination) {
 
   std::vector<std::pair<std::string, std::string>> PendingHardlinks;
   std::vector<mode_t> PendingModes;
+  std::vector<Whiteout> Whiteouts;
+  std::set<std::string> Extracted;
 
   try {
     while (true) {
@@ -201,6 +309,30 @@ void ExtractReader(struct archive *Reader, const std::string &Destination) {
       if (!IsSafeRelativePath(Name)) {
         archive_read_data_skip(Reader);
         continue;
+      }
+      if (HandleWhiteouts) {
+        const std::string Normalized = NormalizeRelativePath(Name);
+        const size_t Slash = Normalized.rfind('/');
+        const std::string Leaf =
+            Slash == std::string::npos ? Normalized
+                                       : Normalized.substr(Slash + 1);
+        if (Leaf.rfind(".wh.", 0) == 0) {
+          const std::string Parent =
+              Slash == std::string::npos ? "" : Normalized.substr(0, Slash);
+          if (Leaf == ".wh..wh..opq") {
+            Whiteouts.push_back({true, Parent, ""});
+          } else if (Leaf.size() > 4) {
+            const std::string Target = Leaf.substr(4);
+            if (Target != "." && Target != "..") {
+              Whiteouts.push_back({false, Parent, Target});
+            }
+          }
+          archive_read_data_skip(Reader);
+          continue;
+        }
+        if (!Normalized.empty()) {
+          Extracted.insert(Normalized);
+        }
       }
       archive_entry_set_pathname(Entry, Name.c_str());
 
@@ -259,6 +391,9 @@ void ExtractReader(struct archive *Reader, const std::string &Destination) {
       }
       CopyHardlink(Link.second, Link.first, PendingModes[Index]);
     }
+    if (HandleWhiteouts && !Whiteouts.empty()) {
+      ApplyWhiteouts(Whiteouts, Extracted);
+    }
     archive_write_close(Writer);
     archive_write_free(Writer);
   } catch (...) {
@@ -280,7 +415,7 @@ struct archive *CreateReader() {
 } // namespace
 
 void ExtractArchive(const ArchiveReadCallback &Read,
-                    const std::string &Destination) {
+                    const std::string &Destination, bool HandleWhiteouts) {
   if (!Read) {
     throw std::runtime_error("archive read callback is empty");
   }
@@ -295,7 +430,7 @@ void ExtractArchive(const ArchiveReadCallback &Read,
     throw std::runtime_error(Error);
   }
   try {
-    ExtractReader(Reader, Destination);
+    ExtractReader(Reader, Destination, HandleWhiteouts);
     archive_read_close(Reader);
     archive_read_free(Reader);
   } catch (...) {
@@ -305,7 +440,8 @@ void ExtractArchive(const ArchiveReadCallback &Read,
 }
 
 void ExtractArchiveFromMemory(const void *Data, size_t Size,
-                              const std::string &Destination) {
+                              const std::string &Destination,
+                              bool HandleWhiteouts) {
   const auto *Bytes = static_cast<const unsigned char *>(Data);
   size_t Offset = 0;
   ExtractArchive(
@@ -318,7 +454,7 @@ void ExtractArchiveFromMemory(const void *Data, size_t Size,
         Offset += Count;
         return static_cast<ssize_t>(Count);
       },
-      Destination);
+      Destination, HandleWhiteouts);
 }
 
 } // namespace Daijin

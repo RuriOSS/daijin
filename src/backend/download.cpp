@@ -156,7 +156,8 @@ void SpawnSha256(pid_t *Pid, int *WriteFd, int *ReadFd) {
 
 void DownloadAndExtract(const std::string &Url, const std::string &Token,
                         const std::string &Dir, long long ExpectedSize,
-                        const std::string &ExpectedDigest) {
+                        const std::string &ExpectedDigest,
+                        bool HandleWhiteouts) {
   MakeDirs(Dir);
 
   pid_t CurlPid = -1;
@@ -218,7 +219,7 @@ void DownloadAndExtract(const std::string &Url, const std::string &Token,
           }
           return Count;
         },
-        Dir);
+        Dir, HandleWhiteouts);
   } catch (const std::exception &Error) {
     Failed = true;
     FailureMessage = StreamError.empty() ? Error.what() : StreamError;

@@ -45,6 +45,12 @@ std::string Unquote(std::string Value) {
   return Out;
 }
 
+std::string ConfigLine(const std::string &Key, const std::string &Value) {
+  return Key + "=" + QuoteConfigValue(Value);
+}
+
+} // namespace
+
 std::string QuoteConfigValue(const std::string &Value) {
   std::string Out = "\"";
   for (char Ch : Value) {
@@ -56,12 +62,6 @@ std::string QuoteConfigValue(const std::string &Value) {
   Out.push_back('"');
   return Out;
 }
-
-std::string ConfigLine(const std::string &Key, const std::string &Value) {
-  return Key + "=" + QuoteConfigValue(Value);
-}
-
-} // namespace
 
 void LoadContainerConfig(const std::string &Path, ContainerConfig &Config) {
   std::ifstream In(Path);
