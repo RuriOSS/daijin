@@ -267,8 +267,18 @@ void DownloadAndExtract(const std::string &Url, const std::string &Token,
 
   if (!GotData || Failed || CurlStatus != 0) {
     Ui::AbortProgress();
-    if (!FailureMessage.empty()) {
+    if (!GotData && CurlStatus != 0) {
+      throw std::runtime_error("failed to download " + Url +
+                               " (curl exit code " +
+                               std::to_string(CurlStatus) + ")");
+    }
+    if (Failed && !FailureMessage.empty()) {
       throw std::runtime_error(FailureMessage);
+    }
+    if (CurlStatus != 0) {
+      throw std::runtime_error("failed to download " + Url +
+                               " (curl exit code " +
+                               std::to_string(CurlStatus) + ")");
     }
     throw std::runtime_error("failed to pull or extract " + Url);
   }

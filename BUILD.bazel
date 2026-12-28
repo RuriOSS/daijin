@@ -1,0 +1,112 @@
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+load("//tools:deb.bzl", "daijin_deb")
+load("@platforms//host:constraints.bzl", "HOST_CONSTRAINTS")
+
+package(default_visibility = ["//visibility:public"])
+
+cc_binary(
+    name = "daijin",
+    srcs = glob([
+        "include/**/*.hpp",
+        "src/**/*.hpp",
+    ]) + [
+        "src/main.cpp",
+        "src/cli/arguments.cpp",
+        "src/cli/command_line.cpp",
+        "src/cli/help.cpp",
+        "src/core/commands.cpp",
+        "src/core/config.cpp",
+        "src/core/create.cpp",
+        "src/core/fixup.cpp",
+        "src/core/guest.cpp",
+        "src/core/pull.cpp",
+        "src/backend/download.cpp",
+        "src/backend/json.cpp",
+        "src/backend/procfs.cpp",
+        "src/backend/proot.cpp",
+        "src/backend/registry.cpp",
+        "src/system/archive.cpp",
+        "src/system/environment.cpp",
+        "src/system/filesystem.cpp",
+        "src/system/process.cpp",
+        "src/system/strings.cpp",
+        "src/system/ui.cpp",
+    ],
+    additional_compiler_inputs = [
+        "share/fixup.sh",
+        "share/proc.tar.xz",
+    ],
+    copts = [
+        "-Wall",
+        "-Wextra",
+        "-DDAIJIN_PREFIX=\\\"/data/data/com.termux/files/usr\\\"",
+        "-DDAIJIN_HOME=\\\"/data/data/com.termux/files/home\\\"",
+        "-DDAIJIN_VERSION=\\\"1.6\\\"",
+        "-DDAIJIN_FIXUP_SCRIPT=\\\"share/fixup.sh\\\"",
+        "-DDAIJIN_PROC_ARCHIVE=\\\"share/proc.tar.xz\\\"",
+    ],
+    includes = ["include"],
+    deps = [
+        "//libdfmt:dfmt",
+        "@libarchive//libarchive:archive",
+    ],
+)
+
+daijin_deb(
+    name = "daijin_deb",
+    out = "daijin.deb",
+    binary = ":daijin",
+    package = "daijin",
+    version = "1.6",
+    maintainer = "RuriOSS",
+    description = "Run linux with proot on your Android phone,safely and easy.",
+    homepage = "https://github.com/RuriOSS/daijin",
+    depends = "coreutils, curl, proot, psmisc",
+    architecture = select({
+        "//:is_aarch64": "aarch64",
+        "//conditions:default": "x86_64",
+    }),
+)
+
+alias(
+    name = "daijin-deb",
+    actual = ":daijin_deb",
+)
+
+alias(
+    name = "deb",
+    actual = ":daijin_deb",
+)
+
+constraint_setting(
+    name = "target_arch",
+)
+
+constraint_value(
+    name = "target_arch_aarch64",
+    constraint_setting = ":target_arch",
+)
+
+constraint_value(
+    name = "target_arch_x86_64",
+    constraint_setting = ":target_arch",
+)
+
+platform(
+    name = "target_aarch64",
+    constraint_values = HOST_CONSTRAINTS + [
+        "//:target_arch_aarch64",
+    ],
+)
+
+platform(
+    name = "target_x86_64",
+    constraint_values = HOST_CONSTRAINTS + [
+        "//:target_arch_x86_64",
+    ],
+)
+
+config_setting(
+    name = "is_aarch64",
+    constraint_values = ["//:target_arch_aarch64"],
+)

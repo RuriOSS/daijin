@@ -183,15 +183,44 @@ bool IsWithinOrEqual(const std::filesystem::path &Root,
   return true;
 }
 
-bool HasExtracted(const std::set<std::string> &Extracted,
-                  const std::string &Path) {
-  if (Extracted.find(Path) != Extracted.end()) {
-    return true;
-  }
-  std::string Prefix = Path + "/";
+bool HasExtractedDescendant(const std::set<std::string> &Extracted,
+                            const std::string &Path) {
+  const std::string Prefix = Path + "/";
   auto It = Extracted.lower_bound(Prefix);
   return It != Extracted.end() &&
          It->compare(0, Prefix.size(), Prefix) == 0;
+}
+
+// Removes lower-layer entries inside DirFs except the entries (and their
+// parent directories) that were extracted from the current layer. This is
+// required for opaque and directory whiteouts: recreating a directory in the
+// current layer must not keep stale files from lower layers inside it.
+void PruneLowerEntries(const std::filesystem::path &DirFs,
+                       const std::string &DirRel,
+                       const std::set<std::string> &Extracted) {
+  std::error_code Ec;
+  std::filesystem::directory_iterator It(DirFs, Ec);
+  const std::filesystem::directory_iterator End;
+  while (!Ec && It != End) {
+    const std::filesystem::directory_entry Entry = *It;
+    const std::string Name = Entry.path().filename().string();
+    const std::string ChildRel =
+        DirRel.empty() ? Name : DirRel + "/" + Name;
+    const bool Exact = Extracted.find(ChildRel) != Extracted.end();
+    const bool Descendant = HasExtractedDescendant(Extracted, ChildRel);
+    if (!Exact && !Descendant) {
+      std::error_code RemoveEc;
+      std::filesystem::remove_all(Entry.path(), RemoveEc);
+    } else {
+      std::error_code StatusEc;
+      const std::filesystem::file_status Status =
+          Entry.symlink_status(StatusEc);
+      if (!StatusEc && std::filesystem::is_directory(Status)) {
+        PruneLowerEntries(Entry.path(), ChildRel, Extracted);
+      }
+    }
+    It.increment(Ec);
+  }
 }
 
 void ApplyWhiteouts(const std::vector<Whiteout> &Whiteouts,
@@ -213,29 +242,29 @@ void ApplyWhiteouts(const std::vector<Whiteout> &Whiteouts,
       continue;
     }
     if (Wh.Opaque) {
-      Ec.clear();
-      std::filesystem::directory_iterator It(ParentFs, Ec);
-      if (Ec) {
-        continue;
-      }
-      for (const auto &Entry : It) {
-        const std::string Name = Entry.path().filename().string();
-        const std::string Child =
-            Wh.Parent.empty() ? Name : Wh.Parent + "/" + Name;
-        if (HasExtracted(Extracted, Child)) {
-          continue;
-        }
-        std::error_code RemoveEc;
-        std::filesystem::remove_all(Entry.path(), RemoveEc);
-      }
+      PruneLowerEntries(ParentFs, Wh.Parent, Extracted);
     } else {
       const std::string Target =
           Wh.Parent.empty() ? Wh.Name : Wh.Parent + "/" + Wh.Name;
-      if (HasExtracted(Extracted, Target)) {
-        continue;
+      const bool Exact = Extracted.find(Target) != Extracted.end();
+      const bool Descendant = HasExtractedDescendant(Extracted, Target);
+      if (!Exact && !Descendant) {
+        std::error_code RemoveEc;
+        std::filesystem::remove_all(ParentFs / Wh.Name, RemoveEc);
+      } else {
+        const std::filesystem::path TargetFs = ParentFs / Wh.Name;
+        std::error_code StatusEc;
+        const std::filesystem::file_status Status =
+            std::filesystem::symlink_status(TargetFs, StatusEc);
+        if (!StatusEc && std::filesystem::is_directory(Status)) {
+          std::error_code TargetEc;
+          const std::filesystem::path ResolvedTarget =
+              std::filesystem::weakly_canonical(TargetFs, TargetEc);
+          if (!TargetEc && IsWithinOrEqual(Root, ResolvedTarget)) {
+            PruneLowerEntries(TargetFs, Target, Extracted);
+          }
+        }
       }
-      std::error_code RemoveEc;
-      std::filesystem::remove_all(ParentFs / Wh.Name, RemoveEc);
     }
   }
 }

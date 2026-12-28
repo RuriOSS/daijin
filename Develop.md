@@ -10,15 +10,17 @@ ruri is more secure than chroot/unshare command.
 ruri is more powerful than chroot/unshare command.       
 ## C++ implementation:
 Daijin's shell orchestration is implemented in C++.
-The binary is built from `src/` (sources) and `include/` (headers) with CMake:
+The binary is built from `src/` (sources) and `include/` (headers) with Bazel:
 ```
-cmake -S . -B build-cpp -DCMAKE_BUILD_TYPE=Release
-cmake --build build-cpp
+bazel build //:daijin --compilation_mode=opt
+bazel build //:daijin-deb --compilation_mode=opt
 ```
+The second target produces the Termux package at `bazel-bin/daijin.deb`.
+Third-party libraries (zlib, zstd, xz/lzma and libarchive) are resolved from the Bazel Central Registry (BCR).
 `share/fixup.sh` remains a shell script because it runs inside the container; it is embedded into the binary at build time and executed during container setup.
 The old `proot_start.sh` is replaced by `daijin proot`. All operations are explicit non-interactive commands (see the usage section in `README.md` or run `daijin help`); there is no interactive menu.
 The command-line interface is implemented in `src/main.cpp` without an external parser.
-[.github/workflows/release.yml](.github/workflows/release.yml) cross-compiles daijin with the Android NDK from those sources, then assembles `aarch64` and `x86_64` `.deb` packages when a release is published (or when manually dispatched) and uploads them to the release. The local `build.sh` still builds the package inside Termux.
+[.github/workflows/release.yml](.github/workflows/release.yml) cross-compiles daijin with Bazel and the Android NDK from those sources, then assembles `aarch64` and `x86_64` `.deb` packages when a release is published (or when manually dispatched) and uploads them to the release. For local Termux builds use `bazel build //:daijin --compilation_mode=opt`.
 ## How to create a container manually:
 ### You should install daijin first.
 Or you can just modify the source for your project.          

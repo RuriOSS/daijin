@@ -1,0 +1,20 @@
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+
+cc_library(
+    name = "dfmt",
+    srcs = [
+        "src/art.cpp",
+        "src/cprintf.cpp",
+        "src/dfmt.cpp",
+        "src/logging.cpp",
+    ],
+    hdrs = glob(["include/*"]),
+    copts = [
+        "-Wall",
+        "-Wextra",
+        "-Wpedantic",
+    ],
+    includes = ["include"],
+    local_defines = ["DFMT_BUILDING_LIBRARY"],
+    visibility = ["//visibility:public"],
+)

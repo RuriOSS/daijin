@@ -56,8 +56,18 @@ void RemoveProotContainer(const std::string &ConfigPath,
     throw std::runtime_error("Incorrect config");
   }
   (void)Run({"killall", "-9", "proot"});
-  (void)Run({"rm", "-rf", Directory.string()});
-  (void)Run({"rm", ConfigPath});
+  std::error_code Ec;
+  std::filesystem::remove_all(Directory, Ec);
+  if (Ec) {
+    throw std::runtime_error("Failed to remove container directory: " +
+                             Ec.message());
+  }
+  Ec.clear();
+  std::filesystem::remove(ConfigPath, Ec);
+  if (Ec) {
+    throw std::runtime_error("Failed to remove container config: " +
+                             Ec.message());
+  }
 }
 
 } // namespace

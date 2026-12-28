@@ -1,6 +1,6 @@
 /daijin-*.deb
 /build
-/build-cpp
+/bazel-*
 /dist/
 /build-ndk-*
 /build-deb-*

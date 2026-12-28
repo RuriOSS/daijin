@@ -15,6 +15,7 @@
 
 #include "backend/procfs.hpp"
 #include "core/guest.hpp"
+#include "system/filesystem.hpp"
 #include "system/process.hpp"
 #include "system/strings.hpp"
 #include "system/ui.hpp"
@@ -50,6 +51,7 @@ std::vector<std::string> BuildProotCommand(const ProotOptions &Options) {
   for (const char *File : KProcFiles) {
     Command.push_back("--mount=" + ProcDir + "/" + File + ":/proc/" + File);
   }
+  MakeDirs(Paths::Tmp);
   Command.push_back("--mount=" + Paths::Tmp + ":/tmp");
   Command.push_back("--mount=" + Options.ContainerDir + ":/");
 

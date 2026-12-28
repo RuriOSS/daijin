@@ -1,0 +1,24 @@
+--- a/BUILD.bazel
++++ b/BUILD.bazel
+@@ -103,12 +103 @@
+-    src = selects.with_or({
+-        "@platforms//os:android": "config.lzma-android.h",
+-        ":linux_arm64": "config.lzma-linux-arm64.h",
+-        ":linux_riscv64": "config.lzma-linux-riscv64.h",
+-        ":linux_x86_64": "config.lzma-linux-x86_64.h",
+-        ":osx_arm64": "config.lzma-osx-arm64.h",
+-        ":osx_x86_64": "config.lzma-osx-x86_64.h",
+-        ":wasm32": "config.lzma-wasm32.h",
+-        ("@platforms//os:ios", "@platforms//os:watchos", "@platforms//os:tvos"): "apple_config",
+-        "@platforms//os:windows": "config.lzma-windows.h",
+-        "//conditions:default": "config.lzma-linux-x86_64.h",
+-    }),
++    src = "config.lzma-android.h",
+@@ -170,6 +159 @@
+-    linkopts = select({
+-        "@platforms//os:android": [],
+-        "@platforms//os:windows": [],
+-        "@platforms//os:none": [],
+-        "//conditions:default": ["-lpthread"],
+-    }),
++    linkopts = [],
