@@ -44,7 +44,6 @@ ruri ./test /tmp/fixup.sh
 ```
 For proot:      
 You should use `daijin proot` (the replacement for proot_start.sh).
-And you should make sure share/proc.tar.xz is unpacked to /data/data/com.termux/files/usr/share/daijin/proc/      
 ```
 # daijin proot will automatically mount $PREFIX/tmp to /tmp
 cp /data/data/com.termux/files/usr/share/daijin/fixup.sh /data/data/com.termux/files/usr/tmp
@@ -58,7 +57,6 @@ ruri ./test
 ```
 For proot:      
 You should use `daijin proot`.
-And you should make sure share/proc.tar.xz is unpacked to /data/data/com.termux/files/usr/share/daijin/proc/      
 ```
 daijin proot -r ./test
 ```

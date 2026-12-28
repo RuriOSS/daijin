@@ -1,8 +1,8 @@
-daijin-*.deb
-build
-build-cpp
-dist/
-build-ndk-*
-build-deb-*
+/daijin-*.deb
+/build
+/build-cpp
+/dist/
+/build-ndk-*
+/build-deb-*
 __pycache__/
 *.pyc

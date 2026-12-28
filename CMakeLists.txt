@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 cmake_minimum_required(VERSION 3.16)
-project(daijin VERSION 1.5 LANGUAGES CXX)
+project(daijin VERSION 1.5 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -26,32 +26,47 @@ set(DAIJIN_HOME "/data/data/com.termux/files/home" CACHE STRING
 set(DAIJIN_VERSION "1.5" CACHE STRING "Daijin version")
 
 set(DAIJIN_FIXUP_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/share/fixup.sh")
+set(DAIJIN_PROC_ARCHIVE "${CMAKE_CURRENT_SOURCE_DIR}/share/proc.tar.xz")
 
 add_subdirectory(libdfmt)
+add_subdirectory(third_party)
 
 add_executable(daijin
-  src/cli.cpp
-  src/commands.cpp
-  src/config.cpp
-  src/create.cpp
-  src/fixup.cpp
-  src/help.cpp
   src/main.cpp
-  src/proot.cpp
-  src/pull.cpp
-  src/registry.cpp
-  src/ui.cpp)
+  src/cli/arguments.cpp
+  src/cli/command_line.cpp
+  src/cli/help.cpp
+  src/core/commands.cpp
+  src/core/config.cpp
+  src/core/create.cpp
+  src/core/fixup.cpp
+  src/core/guest.cpp
+  src/core/pull.cpp
+  src/backend/download.cpp
+  src/backend/json.cpp
+  src/backend/procfs.cpp
+  src/backend/proot.cpp
+  src/backend/registry.cpp
+  src/system/archive.cpp
+  src/system/environment.cpp
+  src/system/filesystem.cpp
+  src/system/process.cpp
+  src/system/strings.cpp
+  src/system/ui.cpp)
 
-set_source_files_properties(src/fixup.cpp PROPERTIES
-  OBJECT_DEPENDS "${DAIJIN_FIXUP_SCRIPT}")
+set_source_files_properties(
+  src/core/fixup.cpp
+  src/backend/procfs.cpp
+  PROPERTIES OBJECT_DEPENDS "${DAIJIN_FIXUP_SCRIPT};${DAIJIN_PROC_ARCHIVE}")
 
 target_include_directories(daijin PRIVATE include)
-target_link_libraries(daijin PRIVATE dfmt)
+target_link_libraries(daijin PRIVATE dfmt daijin_third_party)
 target_compile_definitions(daijin PRIVATE
   DAIJIN_PREFIX="${DAIJIN_PREFIX}"
   DAIJIN_HOME="${DAIJIN_HOME}"
   DAIJIN_VERSION="${DAIJIN_VERSION}"
-  DAIJIN_FIXUP_SCRIPT="${DAIJIN_FIXUP_SCRIPT}")
+  DAIJIN_FIXUP_SCRIPT="${DAIJIN_FIXUP_SCRIPT}"
+  DAIJIN_PROC_ARCHIVE="${DAIJIN_PROC_ARCHIVE}")
 target_compile_options(daijin PRIVATE -Wall -Wextra)
 
 option(DAIJIN_STRIP "Strip the daijin binary" ON)

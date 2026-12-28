@@ -77,18 +77,13 @@ cmake --build "$WORK_DIR/daijin" -j"$(nproc)"
 # Assemble the Termux package layout.
 PREFIX_DIR="$STAGE_DIR/data/data/com.termux/files/usr"
 mkdir -p "$STAGE_DIR/DEBIAN" \
-  "$PREFIX_DIR/bin" \
-  "$PREFIX_DIR/share/daijin/proc" \
-  "$PREFIX_DIR/etc"
+  "$PREFIX_DIR/bin"
 cp -r dpkg-conf/* "$STAGE_DIR/DEBIAN/"
 chmod -R 755 "$STAGE_DIR/DEBIAN"
 
 cp "$WORK_DIR/daijin/daijin" "$PREFIX_DIR/bin/daijin"
-tar -xf share/proc.tar.xz -C "$PREFIX_DIR/share/daijin/proc/"
-cp share/fixup.sh "$PREFIX_DIR/share/daijin/fixup.sh"
 
-chmod 777 "$PREFIX_DIR"/bin/*
-chmod 777 "$PREFIX_DIR"/share/daijin/*.sh
+chmod 755 "$PREFIX_DIR"/bin/*
 
 size="$(du -s "$STAGE_DIR" | awk '{print $1}')"
 sed -i "s/\[size\]/${size}/" "$STAGE_DIR/DEBIAN/control"

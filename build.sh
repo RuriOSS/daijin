@@ -32,7 +32,7 @@ RESET="$(printf '\033[0m')"
 # Install build dependencies.
 export DEBIAN_FRONTEND=noninteractive
 printf '%s%s\n%s\n' "$THEME" "Install dependencies." "$RESET"
-pkg install -y coreutils tar xz-utils dpkg clang make cmake
+pkg install -y coreutils dpkg clang make cmake
 
 # Start build.
 printf '%s%s\n%s\n' "$THEME" "Build." "$RESET"
@@ -41,9 +41,7 @@ rm -rf "$BUILD_DIR" "$CPP_BUILD_DIR"
 # Create package staging directory.
 mkdir -p \
   "$BUILD_DIR/DEBIAN" \
-  "$BUILD_DIR/data/data/com.termux/files/usr/bin" \
-  "$BUILD_DIR/data/data/com.termux/files/usr/share/daijin/proc" \
-  "$BUILD_DIR/data/data/com.termux/files/usr/etc"
+  "$BUILD_DIR/data/data/com.termux/files/usr/bin"
 
 # Copy dpkg metadata.
 cp -r dpkg-conf/. "$BUILD_DIR/DEBIAN/"
@@ -57,17 +55,8 @@ cp "$CPP_BUILD_DIR/daijin" \
   "$BUILD_DIR/data/data/com.termux/files/usr/bin/daijin"
 rm -rf "$CPP_BUILD_DIR"
 
-# Decompress dummy files of procfs.
-tar -xf "$ROOT_DIR/share/proc.tar.xz" \
-  -C "$BUILD_DIR/data/data/com.termux/files/usr/share/daijin/proc/"
-
-# Copy the in-container fixup script (also embedded into the C++ binary).
-cp "$ROOT_DIR/share/fixup.sh" \
-  "$BUILD_DIR/data/data/com.termux/files/usr/share/daijin/fixup.sh"
-
 # Fix permissions.
 chmod 755 "$BUILD_DIR/data/data/com.termux/files/usr/bin/"*
-chmod 755 "$BUILD_DIR/data/data/com.termux/files/usr/share/daijin/"*.sh
 
 # Set build info.
 size="$(du -sk "$BUILD_DIR" | awk '{print $1}')"
