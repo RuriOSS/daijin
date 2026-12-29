@@ -15,6 +15,9 @@
 
 #include <archive.h>
 #include <archive_entry.h>
+#include <limits.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 #include <algorithm>
 #include <array>
@@ -22,20 +25,17 @@
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
-#include <limits.h>
 #include <set>
 #include <stdexcept>
 #include <string>
-#include <sys/stat.h>
-#include <unistd.h>
 #include <utility>
 #include <vector>
 
 namespace Daijin {
 namespace {
 
-std::string ArchiveError(struct archive *Archive, const std::string &Prefix) {
-  const char *Error = archive_error_string(Archive);
+std::string ArchiveError(struct archive* Archive, const std::string& Prefix) {
+  const char* Error = archive_error_string(Archive);
   if (Error == nullptr || *Error == '\0') {
     return Prefix;
   }
@@ -43,16 +43,16 @@ std::string ArchiveError(struct archive *Archive, const std::string &Prefix) {
 }
 
 struct ArchiveReadContext {
-  const ArchiveReadCallback *Read = nullptr;
+  const ArchiveReadCallback* Read = nullptr;
   std::array<char, 64 * 1024> Buffer{};
   std::string Error;
 };
 
-int ArchiveReadOpen(struct archive *, void *) { return ARCHIVE_OK; }
+int ArchiveReadOpen(struct archive*, void*) { return ARCHIVE_OK; }
 
-la_ssize_t ArchiveReadData(struct archive *Archive, void *Client,
-                           const void **Buffer) {
-  auto *Context = static_cast<ArchiveReadContext *>(Client);
+la_ssize_t ArchiveReadData(struct archive* Archive, void* Client,
+                           const void** Buffer) {
+  auto* Context = static_cast<ArchiveReadContext*>(Client);
   try {
     ssize_t Count =
         (*Context->Read)(Context->Buffer.data(), Context->Buffer.size());
@@ -62,7 +62,7 @@ la_ssize_t ArchiveReadData(struct archive *Archive, void *Client,
     }
     *Buffer = Context->Buffer.data();
     return static_cast<la_ssize_t>(Count);
-  } catch (const std::exception &Error) {
+  } catch (const std::exception& Error) {
     Context->Error = Error.what();
     archive_set_error(Archive, EIO, "%s", Context->Error.c_str());
     return -1;
@@ -73,11 +73,11 @@ la_ssize_t ArchiveReadData(struct archive *Archive, void *Client,
   }
 }
 
-int ArchiveReadClose(struct archive *, void *) { return ARCHIVE_OK; }
+int ArchiveReadClose(struct archive*, void*) { return ARCHIVE_OK; }
 
 class WorkingDirectory {
-public:
-  explicit WorkingDirectory(const std::string &Directory) {
+ public:
+  explicit WorkingDirectory(const std::string& Directory) {
     std::error_code Error;
     std::filesystem::create_directories(Directory, Error);
     if (Error) {
@@ -100,10 +100,10 @@ public:
     }
   }
 
-  WorkingDirectory(const WorkingDirectory &) = delete;
-  WorkingDirectory &operator=(const WorkingDirectory &) = delete;
+  WorkingDirectory(const WorkingDirectory&) = delete;
+  WorkingDirectory& operator=(const WorkingDirectory&) = delete;
 
-private:
+ private:
   char Previous_[PATH_MAX] = {};
   bool Active_ = false;
 };
@@ -115,7 +115,7 @@ std::string StripLeadingSlashes(std::string Path) {
   return Path;
 }
 
-bool IsSafeRelativePath(const std::string &Path) {
+bool IsSafeRelativePath(const std::string& Path) {
   if (Path.empty()) {
     return false;
   }
@@ -136,7 +136,7 @@ bool IsSafeRelativePath(const std::string &Path) {
   return true;
 }
 
-std::string NormalizeRelativePath(const std::string &Path) {
+std::string NormalizeRelativePath(const std::string& Path) {
   std::vector<std::string> Parts;
   size_t Start = 0;
   while (Start <= Path.size()) {
@@ -156,7 +156,7 @@ std::string NormalizeRelativePath(const std::string &Path) {
     Start = End + 1;
   }
   std::string Out;
-  for (const auto &Part : Parts) {
+  for (const auto& Part : Parts) {
     if (!Out.empty()) {
       Out.push_back('/');
     }
@@ -171,8 +171,8 @@ struct Whiteout {
   std::string Name;
 };
 
-bool IsWithinOrEqual(const std::filesystem::path &Root,
-                     const std::filesystem::path &Path) {
+bool IsWithinOrEqual(const std::filesystem::path& Root,
+                     const std::filesystem::path& Path) {
   auto RootIt = Root.begin();
   auto PathIt = Path.begin();
   for (; RootIt != Root.end(); ++RootIt, ++PathIt) {
@@ -183,29 +183,27 @@ bool IsWithinOrEqual(const std::filesystem::path &Root,
   return true;
 }
 
-bool HasExtractedDescendant(const std::set<std::string> &Extracted,
-                            const std::string &Path) {
+bool HasExtractedDescendant(const std::set<std::string>& Extracted,
+                            const std::string& Path) {
   const std::string Prefix = Path + "/";
   auto It = Extracted.lower_bound(Prefix);
-  return It != Extracted.end() &&
-         It->compare(0, Prefix.size(), Prefix) == 0;
+  return It != Extracted.end() && It->compare(0, Prefix.size(), Prefix) == 0;
 }
 
 // Removes lower-layer entries inside DirFs except the entries (and their
 // parent directories) that were extracted from the current layer. This is
 // required for opaque and directory whiteouts: recreating a directory in the
 // current layer must not keep stale files from lower layers inside it.
-void PruneLowerEntries(const std::filesystem::path &DirFs,
-                       const std::string &DirRel,
-                       const std::set<std::string> &Extracted) {
+void PruneLowerEntries(const std::filesystem::path& DirFs,
+                       const std::string& DirRel,
+                       const std::set<std::string>& Extracted) {
   std::error_code Ec;
   std::filesystem::directory_iterator It(DirFs, Ec);
   const std::filesystem::directory_iterator End;
   while (!Ec && It != End) {
     const std::filesystem::directory_entry Entry = *It;
     const std::string Name = Entry.path().filename().string();
-    const std::string ChildRel =
-        DirRel.empty() ? Name : DirRel + "/" + Name;
+    const std::string ChildRel = DirRel.empty() ? Name : DirRel + "/" + Name;
     const bool Exact = Extracted.find(ChildRel) != Extracted.end();
     const bool Descendant = HasExtractedDescendant(Extracted, ChildRel);
     if (!Exact && !Descendant) {
@@ -223,19 +221,19 @@ void PruneLowerEntries(const std::filesystem::path &DirFs,
   }
 }
 
-void ApplyWhiteouts(const std::vector<Whiteout> &Whiteouts,
-                    const std::set<std::string> &Extracted) {
+void ApplyWhiteouts(const std::vector<Whiteout>& Whiteouts,
+                    const std::set<std::string>& Extracted) {
   std::error_code Ec;
   const std::filesystem::path Root =
       std::filesystem::weakly_canonical(std::filesystem::current_path(Ec), Ec);
   if (Ec) {
     return;
   }
-  for (const auto &Wh : Whiteouts) {
+  for (const auto& Wh : Whiteouts) {
     Ec.clear();
-    std::filesystem::path ParentFs =
-        Wh.Parent.empty() ? std::filesystem::path(".")
-                          : std::filesystem::path(Wh.Parent);
+    std::filesystem::path ParentFs = Wh.Parent.empty()
+                                         ? std::filesystem::path(".")
+                                         : std::filesystem::path(Wh.Parent);
     std::filesystem::path ResolvedParent =
         std::filesystem::weakly_canonical(ParentFs, Ec);
     if (Ec || !IsWithinOrEqual(Root, ResolvedParent)) {
@@ -269,22 +267,21 @@ void ApplyWhiteouts(const std::vector<Whiteout> &Whiteouts,
   }
 }
 
-void CopyHardlink(const std::string &Target, const std::string &Name,
+void CopyHardlink(const std::string& Target, const std::string& Name,
                   mode_t Mode) {
   std::error_code Error;
   std::filesystem::path Parent = std::filesystem::path(Name).parent_path();
   if (!Parent.empty()) {
     std::filesystem::create_directories(Parent, Error);
     if (Error) {
-      throw std::runtime_error("failed to create directory for " + Name +
-                               ": " + Error.message());
+      throw std::runtime_error("failed to create directory for " + Name + ": " +
+                               Error.message());
     }
   }
   if (::link(Target.c_str(), Name.c_str()) != 0) {
     Error.clear();
-    std::filesystem::copy_file(Target, Name,
-                               std::filesystem::copy_options::overwrite_existing,
-                               Error);
+    std::filesystem::copy_file(
+        Target, Name, std::filesystem::copy_options::overwrite_existing, Error);
     if (Error) {
       throw std::runtime_error("failed to copy hardlink " + Name + ": " +
                                Error.message());
@@ -295,10 +292,10 @@ void CopyHardlink(const std::string &Target, const std::string &Name,
   }
 }
 
-void ExtractReader(struct archive *Reader, const std::string &Destination,
+void ExtractReader(struct archive* Reader, const std::string& Destination,
                    bool HandleWhiteouts) {
   WorkingDirectory Cwd(Destination);
-  struct archive *Writer = archive_write_disk_new();
+  struct archive* Writer = archive_write_disk_new();
   if (Writer == nullptr) {
     throw std::runtime_error("failed to create archive writer");
   }
@@ -316,16 +313,17 @@ void ExtractReader(struct archive *Reader, const std::string &Destination,
 
   try {
     while (true) {
-      struct archive_entry *Entry = nullptr;
+      struct archive_entry* Entry = nullptr;
       int Result = archive_read_next_header(Reader, &Entry);
       if (Result == ARCHIVE_EOF) {
         break;
       }
       if (Result < ARCHIVE_WARN) {
-        throw std::runtime_error(ArchiveError(Reader, "failed to read archive"));
+        throw std::runtime_error(
+            ArchiveError(Reader, "failed to read archive"));
       }
 
-      const char *Path = archive_entry_pathname(Entry);
+      const char* Path = archive_entry_pathname(Entry);
       if (Path == nullptr) {
         archive_read_data_skip(Reader);
         continue;
@@ -342,9 +340,9 @@ void ExtractReader(struct archive *Reader, const std::string &Destination,
       if (HandleWhiteouts) {
         const std::string Normalized = NormalizeRelativePath(Name);
         const size_t Slash = Normalized.rfind('/');
-        const std::string Leaf =
-            Slash == std::string::npos ? Normalized
-                                       : Normalized.substr(Slash + 1);
+        const std::string Leaf = Slash == std::string::npos
+                                     ? Normalized
+                                     : Normalized.substr(Slash + 1);
         if (Leaf.rfind(".wh.", 0) == 0) {
           const std::string Parent =
               Slash == std::string::npos ? "" : Normalized.substr(0, Slash);
@@ -365,7 +363,7 @@ void ExtractReader(struct archive *Reader, const std::string &Destination,
       }
       archive_entry_set_pathname(Entry, Name.c_str());
 
-      if (const char *Hardlink = archive_entry_hardlink(Entry);
+      if (const char* Hardlink = archive_entry_hardlink(Entry);
           Hardlink != nullptr) {
         std::string HardlinkName = StripLeadingSlashes(Hardlink);
         if (HardlinkName.empty() || HardlinkName == "." ||
@@ -392,7 +390,7 @@ void ExtractReader(struct archive *Reader, const std::string &Destination,
             ArchiveError(Writer, "failed to write archive entry"));
       }
 
-      const void *Block = nullptr;
+      const void* Block = nullptr;
       size_t Size = 0;
       la_int64_t Offset = 0;
       while ((Result = archive_read_data_block(Reader, &Block, &Size,
@@ -413,7 +411,7 @@ void ExtractReader(struct archive *Reader, const std::string &Destination,
       }
     }
     for (size_t Index = 0; Index < PendingHardlinks.size(); ++Index) {
-      const auto &Link = PendingHardlinks[Index];
+      const auto& Link = PendingHardlinks[Index];
       std::error_code ExistsError;
       if (!std::filesystem::exists(Link.second, ExistsError)) {
         throw std::runtime_error("hardlink target not found: " + Link.second);
@@ -431,8 +429,8 @@ void ExtractReader(struct archive *Reader, const std::string &Destination,
   }
 }
 
-struct archive *CreateReader() {
-  struct archive *Reader = archive_read_new();
+struct archive* CreateReader() {
+  struct archive* Reader = archive_read_new();
   if (Reader == nullptr) {
     throw std::runtime_error("failed to create archive reader");
   }
@@ -441,14 +439,14 @@ struct archive *CreateReader() {
   return Reader;
 }
 
-} // namespace
+}  // namespace
 
-void ExtractArchive(const ArchiveReadCallback &Read,
-                    const std::string &Destination, bool HandleWhiteouts) {
+void ExtractArchive(const ArchiveReadCallback& Read,
+                    const std::string& Destination, bool HandleWhiteouts) {
   if (!Read) {
     throw std::runtime_error("archive read callback is empty");
   }
-  struct archive *Reader = CreateReader();
+  struct archive* Reader = CreateReader();
   ArchiveReadContext Context;
   Context.Read = &Read;
   int Result = archive_read_open(Reader, &Context, ArchiveReadOpen,
@@ -468,13 +466,13 @@ void ExtractArchive(const ArchiveReadCallback &Read,
   }
 }
 
-void ExtractArchiveFromMemory(const void *Data, size_t Size,
-                              const std::string &Destination,
+void ExtractArchiveFromMemory(const void* Data, size_t Size,
+                              const std::string& Destination,
                               bool HandleWhiteouts) {
-  const auto *Bytes = static_cast<const unsigned char *>(Data);
+  const auto* Bytes = static_cast<const unsigned char*>(Data);
   size_t Offset = 0;
   ExtractArchive(
-      [Bytes, Size, &Offset](char *Buffer, size_t Capacity) -> ssize_t {
+      [Bytes, Size, &Offset](char* Buffer, size_t Capacity) -> ssize_t {
         if (Offset >= Size) {
           return 0;
         }
@@ -486,4 +484,4 @@ void ExtractArchiveFromMemory(const void *Data, size_t Size,
       Destination, HandleWhiteouts);
 }
 
-} // namespace Daijin
+}  // namespace Daijin

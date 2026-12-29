@@ -13,36 +13,37 @@
 // limitations under the License.
 #include "cli/command_line.hpp"
 
-#include "cli/arguments.hpp"
-#include "cli/help.hpp"
-#include "system/filesystem.hpp"
-#include "system/strings.hpp"
-#include "container/commands.hpp"
-#include "config/config.hpp"
-#include "image/mirror.hpp"
-#include "container/create.hpp"
-#include "dfmt.hpp"
-#include "config/paths.hpp"
-#include "backend/proot.hpp"
-#include "image/pull.hpp"
+#include <unistd.h>
 
 #include <algorithm>
+#include <array>
 #include <iostream>
 #include <nlohmann/json.hpp>
-#include <array>
 #include <stdexcept>
 #include <string>
 #include <string_view>
-#include <unistd.h>
 #include <vector>
+
+#include "backend/proot.hpp"
+#include "cli/arguments.hpp"
+#include "cli/help.hpp"
+#include "config/config.hpp"
+#include "config/paths.hpp"
+#include "container/commands.hpp"
+#include "container/create.hpp"
+#include "dfmt.hpp"
+#include "image/mirror.hpp"
+#include "image/pull.hpp"
+#include "system/filesystem.hpp"
+#include "system/strings.hpp"
 
 namespace Daijin {
 namespace {
 
-using Handler = int (*)(const std::vector<std::string> &);
+using Handler = int (*)(const std::vector<std::string>&);
 
-std::string Trimmed(const ParsedArguments &Parsed, std::string_view Name,
-                    const std::string &Default = "") {
+std::string Trimmed(const ParsedArguments& Parsed, std::string_view Name,
+                    const std::string& Default = "") {
   return Trim(Parsed.Get(Name, Default));
 }
 
@@ -76,14 +77,14 @@ int HandleTopLevelOption(std::string_view Arg) {
   return -1;
 }
 
-int HandleInstall(const std::vector<std::string> &Rest) {
-  static const std::vector<OptionSpec> Specs = {
-      {"--backend", ""}, {"--name", ""}};
+int HandleInstall(const std::vector<std::string>& Rest) {
+  static const std::vector<OptionSpec> Specs = {{"--backend", ""},
+                                                {"--name", ""}};
   ParsedArguments Parsed = ParseOptions(Rest, Specs);
   if (Parsed.Positionals.empty()) {
     throw std::runtime_error("install requires a source: docker or lxc");
   }
-  const std::string &Source = Parsed.Positionals[0];
+  const std::string& Source = Parsed.Positionals[0];
   PullRequest Request;
   if (Source == "docker") {
     if (Parsed.Positionals.size() != 3) {
@@ -113,7 +114,7 @@ int HandleInstall(const std::vector<std::string> &Rest) {
   return 0;
 }
 
-int HandleRun(const std::vector<std::string> &Rest) {
+int HandleRun(const std::vector<std::string>& Rest) {
   ParsedArguments Parsed = ParseOptions(Rest, {});
   if (Parsed.Positionals.size() != 1) {
     throw std::runtime_error("run requires <name>");
@@ -121,7 +122,7 @@ int HandleRun(const std::vector<std::string> &Rest) {
   return RunContainer(Trim(Parsed.Positionals[0]));
 }
 
-int HandleRemove(const std::vector<std::string> &Rest) {
+int HandleRemove(const std::vector<std::string>& Rest) {
   ParsedArguments Parsed = ParseOptions(Rest, {});
   if (Parsed.Positionals.size() != 1) {
     throw std::runtime_error("remove requires <name>");
@@ -130,19 +131,18 @@ int HandleRemove(const std::vector<std::string> &Rest) {
   return 0;
 }
 
-int HandleRegister(const std::vector<std::string> &Rest) {
+int HandleRegister(const std::vector<std::string>& Rest) {
   static const std::vector<OptionSpec> Specs = {{"--backend", ""}};
   ParsedArguments Parsed = ParseOptions(Rest, Specs);
   if (Parsed.Positionals.size() != 2) {
     throw std::runtime_error("register requires <name> <path>");
   }
-  RegisterContainer(Trim(Parsed.Positionals[0]),
-                    Trim(Parsed.Positionals[1]),
+  RegisterContainer(Trim(Parsed.Positionals[0]), Trim(Parsed.Positionals[1]),
                     Trimmed(Parsed, "--backend", "proot"));
   return 0;
 }
 
-int HandleList(const std::vector<std::string> &Rest) {
+int HandleList(const std::vector<std::string>& Rest) {
   ParsedArguments Parsed = ParseOptions(Rest, {});
   if (!Parsed.Positionals.empty()) {
     throw std::runtime_error("list takes no arguments");
@@ -151,11 +151,9 @@ int HandleList(const std::vector<std::string> &Rest) {
   return 0;
 }
 
-int HandleContainerConfig(const std::vector<std::string> &Rest) {
+int HandleContainerConfig(const std::vector<std::string>& Rest) {
   static const std::vector<OptionSpec> Specs = {
-      {"--backend", ""},
-      {"--extra-args", "-e"},
-      {"--container-dir", ""}};
+      {"--backend", ""}, {"--extra-args", "-e"}, {"--container-dir", ""}};
   ParsedArguments Parsed = ParseOptions(Rest, Specs);
   if (Parsed.Positionals.size() != 1) {
     throw std::runtime_error("config container requires <name>");
@@ -174,10 +172,10 @@ int HandleContainerConfig(const std::vector<std::string> &Rest) {
   return 0;
 }
 
-int HandleMirrorConfig(const std::vector<std::string> &Rest) {
+int HandleMirrorConfig(const std::vector<std::string>& Rest) {
   bool Global = false;
   std::vector<std::string> Args;
-  for (const auto &Token : Rest) {
+  for (const auto& Token : Rest) {
     if (Token == "--global" || Token == "-g") {
       Global = true;
     } else {
@@ -193,7 +191,7 @@ int HandleMirrorConfig(const std::vector<std::string> &Rest) {
     std::cout << Out.dump(2) << "\n";
   };
 
-  auto ValidMirrorName = [](const std::string &Name) {
+  auto ValidMirrorName = [](const std::string& Name) {
     return Name == "docker" || Name == "lxc";
   };
 
@@ -257,7 +255,7 @@ int HandleMirrorConfig(const std::vector<std::string> &Rest) {
   return 0;
 }
 
-int HandleConfig(const std::vector<std::string> &Rest) {
+int HandleConfig(const std::vector<std::string>& Rest) {
   if (Rest.empty()) {
     throw std::runtime_error("config requires <name> or a subcommand");
   }
@@ -276,7 +274,7 @@ int HandleConfig(const std::vector<std::string> &Rest) {
   return HandleContainerConfig(Rest);
 }
 
-int HandleCleanRootfs(const std::vector<std::string> &Rest) {
+int HandleCleanRootfs(const std::vector<std::string>& Rest) {
   ParsedArguments Parsed = ParseOptions(Rest, {});
   if (!Parsed.Positionals.empty()) {
     throw std::runtime_error("clean-rootfs takes no arguments");
@@ -285,9 +283,9 @@ int HandleCleanRootfs(const std::vector<std::string> &Rest) {
   return 0;
 }
 
-int HandleProot(const std::vector<std::string> &Rest) {
-  static const std::vector<OptionSpec> Specs = {
-      {"--root-dir", "-r"}, {"--extra-args", "-e"}};
+int HandleProot(const std::vector<std::string>& Rest) {
+  static const std::vector<OptionSpec> Specs = {{"--root-dir", "-r"},
+                                                {"--extra-args", "-e"}};
   ParsedArguments Parsed = ParseOptions(Rest, Specs, true);
   if (!Parsed.Has("--root-dir")) {
     throw std::runtime_error("proot requires --root-dir <dir>");
@@ -304,7 +302,7 @@ struct CommandSpec {
   Handler CommandHandler;
 };
 
-constexpr std::array<CommandSpec, 9> CommandTable = { {
+constexpr std::array<CommandSpec, 9> CommandTable = {{
     {"install", HandleInstall},
     {"run", HandleRun},
     {"remove", HandleRemove},
@@ -314,18 +312,18 @@ constexpr std::array<CommandSpec, 9> CommandTable = { {
     {"clean-rootfs", HandleCleanRootfs},
     {"clean", HandleCleanRootfs},
     {"proot", HandleProot},
-} };
+}};
 
-const CommandSpec *FindCommand(std::string_view Name) {
+const CommandSpec* FindCommand(std::string_view Name) {
   auto It = std::find_if(
       CommandTable.begin(), CommandTable.end(),
-      [Name](const CommandSpec &Spec) { return Spec.Name == Name; });
+      [Name](const CommandSpec& Spec) { return Spec.Name == Name; });
   return It == CommandTable.end() ? nullptr : &*It;
 }
 
-} // namespace
+}  // namespace
 
-int RunCli(int Argc, char **Argv) {
+int RunCli(int Argc, char** Argv) {
   if (::geteuid() == 0) {
     throw std::runtime_error("Do not run daijin as root");
   }
@@ -341,13 +339,13 @@ int RunCli(int Argc, char **Argv) {
     return 1;
   }
 
-  const std::string &Command = Args[0];
+  const std::string& Command = Args[0];
   const int OptionResult = HandleTopLevelOption(Command);
   if (OptionResult >= 0) {
     return OptionResult;
   }
 
-  const CommandSpec *Spec = FindCommand(Command);
+  const CommandSpec* Spec = FindCommand(Command);
   if (Spec == nullptr) {
     throw std::runtime_error("Unknown command: " + Command);
   }
@@ -358,4 +356,4 @@ int RunCli(int Argc, char **Argv) {
   return Spec->CommandHandler(Rest);
 }
 
-} // namespace Daijin
+}  // namespace Daijin

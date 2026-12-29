@@ -13,14 +13,14 @@
 // limitations under the License.
 #include "image/pull.hpp"
 
-#include "system/filesystem.hpp"
-#include "config/paths.hpp"
-#include "image/registry.hpp"
-
 #include <algorithm>
 #include <ctime>
 #include <filesystem>
 #include <stdexcept>
+
+#include "config/paths.hpp"
+#include "image/registry.hpp"
+#include "system/filesystem.hpp"
 
 namespace Daijin {
 namespace {
@@ -30,7 +30,7 @@ std::string ReplaceSlashes(std::string Value) {
   return Value;
 }
 
-bool ValidContainerName(const std::string &Name) {
+bool ValidContainerName(const std::string& Name) {
   if (Name.empty() || Name.find('/') != std::string::npos || Name == "." ||
       Name == "..") {
     return false;
@@ -43,27 +43,27 @@ bool ValidContainerName(const std::string &Name) {
   return true;
 }
 
-} // namespace
+}  // namespace
 
-PulledRootfs PullRootfs(const PullRequest &Request) {
+PulledRootfs PullRootfs(const PullRequest& Request) {
   PulledRootfs Pulled;
   Pulled.Name = Request.Name;
 
   switch (Request.Source) {
-  case RootfsSource::Docker:
-    if (Request.Image.empty() || Request.Tag.empty()) {
-      throw std::runtime_error("docker source requires <image> and <tag>");
-    }
-    Pulled.Distro = ReplaceSlashes(Request.Image);
-    Pulled.Version = Request.Tag;
-    break;
-  case RootfsSource::Lxc:
-    if (Request.Distro.empty() || Request.Version.empty()) {
-      throw std::runtime_error("lxc source requires <distro> and <version>");
-    }
-    Pulled.Distro = Request.Distro;
-    Pulled.Version = Request.Version;
-    break;
+    case RootfsSource::Docker:
+      if (Request.Image.empty() || Request.Tag.empty()) {
+        throw std::runtime_error("docker source requires <image> and <tag>");
+      }
+      Pulled.Distro = ReplaceSlashes(Request.Image);
+      Pulled.Version = Request.Tag;
+      break;
+    case RootfsSource::Lxc:
+      if (Request.Distro.empty() || Request.Version.empty()) {
+        throw std::runtime_error("lxc source requires <distro> and <version>");
+      }
+      Pulled.Distro = Request.Distro;
+      Pulled.Version = Request.Version;
+      break;
   }
 
   if (!Pulled.Name.empty() && !ValidContainerName(Pulled.Name)) {
@@ -99,4 +99,4 @@ PulledRootfs PullRootfs(const PullRequest &Request) {
   return Pulled;
 }
 
-} // namespace Daijin
+}  // namespace Daijin

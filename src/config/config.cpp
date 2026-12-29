@@ -13,21 +13,21 @@
 // limitations under the License.
 #include "config/config.hpp"
 
-#include "config/paths.hpp"
-#include "system/strings.hpp"
-
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <nlohmann/json.hpp>
 #include <stdexcept>
 
+#include "config/paths.hpp"
+#include "system/strings.hpp"
+
 namespace Daijin {
 namespace {
 
 using Json = nlohmann::json;
 
-Json ReadConfigObject(const std::string &Path, const char *Action) {
+Json ReadConfigObject(const std::string& Path, const char* Action) {
   std::ifstream In(Path);
   if (!In) {
     throw std::runtime_error(std::string("Failed to ") + Action +
@@ -36,7 +36,7 @@ Json ReadConfigObject(const std::string &Path, const char *Action) {
   Json Root;
   try {
     Root = Json::parse(In);
-  } catch (const Json::exception &) {
+  } catch (const Json::exception&) {
     throw std::runtime_error(std::string("Failed to ") + Action +
                              " config: " + Path);
   }
@@ -47,7 +47,7 @@ Json ReadConfigObject(const std::string &Path, const char *Action) {
   return Root;
 }
 
-std::string ReadStringField(const Json &Root, const char *Key) {
+std::string ReadStringField(const Json& Root, const char* Key) {
   auto It = Root.find(Key);
   if (It == Root.end() || !It->is_string()) {
     return {};
@@ -55,9 +55,9 @@ std::string ReadStringField(const Json &Root, const char *Key) {
   return It->get<std::string>();
 }
 
-} // namespace
+}  // namespace
 
-std::string SerializeContainerConfig(const ContainerConfig &Config) {
+std::string SerializeContainerConfig(const ContainerConfig& Config) {
   Json Root;
   Root["backend"] = Config.Backend;
   Root["container_dir"] = Config.ContainerDir;
@@ -68,7 +68,7 @@ std::string SerializeContainerConfig(const ContainerConfig &Config) {
 std::map<std::string, std::string> LoadMirrorConfig() {
   std::map<std::string, std::string> Values;
   const std::string PathsToRead[] = {Paths::Config, Paths::UserConfig};
-  for (const auto &ConfigPath : PathsToRead) {
+  for (const auto& ConfigPath : PathsToRead) {
     std::ifstream In(ConfigPath);
     if (!In) {
       continue;
@@ -77,7 +77,7 @@ std::map<std::string, std::string> LoadMirrorConfig() {
     if (Root.is_discarded() || !Root.is_object()) {
       continue;
     }
-    for (const char *Key : {"docker_mirror", "lxc_mirror"}) {
+    for (const char* Key : {"docker_mirror", "lxc_mirror"}) {
       auto It = Root.find(Key);
       if (It == Root.end() || !It->is_string()) {
         continue;
@@ -91,9 +91,9 @@ std::map<std::string, std::string> LoadMirrorConfig() {
   return Values;
 }
 
-void UpdateMirrorConfig(const std::string &Path,
-                        const std::optional<std::string> &DockerMirror,
-                        const std::optional<std::string> &LxcMirror,
+void UpdateMirrorConfig(const std::string& Path,
+                        const std::optional<std::string>& DockerMirror,
+                        const std::optional<std::string>& LxcMirror,
                         bool UnsetDocker, bool UnsetLxc) {
   Json Root = Json::object();
   std::ifstream In(Path);
@@ -134,15 +134,15 @@ void UpdateMirrorConfig(const std::string &Path,
   }
 }
 
-void LoadContainerConfig(const std::string &Path, ContainerConfig &Config) {
+void LoadContainerConfig(const std::string& Path, ContainerConfig& Config) {
   Json Root = ReadConfigObject(Path, "read");
   Config.Backend = ReadStringField(Root, "backend");
   Config.ContainerDir = ReadStringField(Root, "container_dir");
   Config.ExtraArgs = ReadStringField(Root, "extra_args");
 }
 
-void UpdateContainerConfig(const std::string &Path,
-                           const ContainerConfigUpdate &Update) {
+void UpdateContainerConfig(const std::string& Path,
+                           const ContainerConfigUpdate& Update) {
   Json Root = ReadConfigObject(Path, "update");
   if (Update.Backend.has_value()) {
     Root["backend"] = *Update.Backend;
@@ -172,7 +172,7 @@ std::vector<std::string> ListContainerFiles() {
     return Files;
   }
   const std::string Suffix = ".json";
-  for (const auto &Entry : It) {
+  for (const auto& Entry : It) {
     std::error_code EntryEc;
     if (Entry.is_directory(EntryEc)) {
       continue;
@@ -188,14 +188,14 @@ std::vector<std::string> ListContainerFiles() {
   return Files;
 }
 
-std::string ContainerDisplayName(const std::string &FileName) {
+std::string ContainerDisplayName(const std::string& FileName) {
   const std::string Suffix = ".json";
   if (FileName.size() > Suffix.size() &&
-      FileName.compare(FileName.size() - Suffix.size(), Suffix.size(), Suffix) ==
-          0) {
+      FileName.compare(FileName.size() - Suffix.size(), Suffix.size(),
+                       Suffix) == 0) {
     return FileName.substr(0, FileName.size() - Suffix.size());
   }
   return FileName;
 }
 
-} // namespace Daijin
+}  // namespace Daijin

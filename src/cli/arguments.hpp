@@ -32,12 +32,11 @@ struct ParsedArguments {
   std::unordered_map<std::string, std::string> Values;
 
   bool Has(std::string_view Name) const;
-  std::string Get(std::string_view Name,
-                  const std::string &Default = "") const;
+  std::string Get(std::string_view Name, const std::string& Default = "") const;
 };
 
-ParsedArguments ParseOptions(const std::vector<std::string> &Args,
-                             const std::vector<OptionSpec> &Specs,
+ParsedArguments ParseOptions(const std::vector<std::string>& Args,
+                             const std::vector<OptionSpec>& Specs,
                              bool StopAtFirstPositional = false);
 
-} // namespace Daijin
+}  // namespace Daijin

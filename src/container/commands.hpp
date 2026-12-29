@@ -20,13 +20,13 @@ namespace Daijin {
 
 struct ContainerConfigUpdate;
 
-int RunContainer(const std::string &Name);
-void RemoveContainer(const std::string &Name);
-void RegisterContainer(const std::string &Name, const std::string &Path,
-                       const std::string &Backend);
-void ConfigureContainer(const std::string &Name,
-                        const ContainerConfigUpdate &Update);
+int RunContainer(const std::string& Name);
+void RemoveContainer(const std::string& Name);
+void RegisterContainer(const std::string& Name, const std::string& Path,
+                       const std::string& Backend);
+void ConfigureContainer(const std::string& Name,
+                        const ContainerConfigUpdate& Update);
 void ClearRootfs();
 void ListContainers();
 
-} // namespace Daijin
+}  // namespace Daijin

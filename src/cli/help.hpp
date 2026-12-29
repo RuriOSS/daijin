@@ -20,4 +20,4 @@ namespace Daijin {
 std::string HelpText();
 void PrintHelp();
 
-} // namespace Daijin
+}  // namespace Daijin

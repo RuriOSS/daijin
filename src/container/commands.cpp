@@ -13,21 +13,21 @@
 // limitations under the License.
 #include "container/commands.hpp"
 
-#include "system/filesystem.hpp"
-#include "system/process.hpp"
-#include "config/config.hpp"
-#include "dfmt.hpp"
-#include "config/paths.hpp"
-#include "backend/proot.hpp"
-
 #include <filesystem>
 #include <iostream>
 #include <stdexcept>
 
+#include "backend/proot.hpp"
+#include "config/config.hpp"
+#include "config/paths.hpp"
+#include "dfmt.hpp"
+#include "system/filesystem.hpp"
+#include "system/process.hpp"
+
 namespace Daijin {
 namespace {
 
-bool ValidContainerName(const std::string &Name) {
+bool ValidContainerName(const std::string& Name) {
   if (Name.empty() || Name.find('/') != std::string::npos || Name == "." ||
       Name == "..") {
     return false;
@@ -40,16 +40,14 @@ bool ValidContainerName(const std::string &Name) {
   return true;
 }
 
-bool ValidBackend(const std::string &Backend) {
-  return Backend == "proot";
-}
+bool ValidBackend(const std::string& Backend) { return Backend == "proot"; }
 
-std::string ConfigPathFor(const std::string &Name) {
+std::string ConfigPathFor(const std::string& Name) {
   return Paths::Containers + "/" + Name + ".json";
 }
 
-void RemoveProotContainer(const std::string &ConfigPath,
-                          const ContainerConfig &Config) {
+void RemoveProotContainer(const std::string& ConfigPath,
+                          const ContainerConfig& Config) {
   std::filesystem::path Directory =
       std::filesystem::path(Config.ContainerDir).lexically_normal();
   if (Directory.empty() || !Directory.is_absolute() || Directory == "/") {
@@ -70,15 +68,15 @@ void RemoveProotContainer(const std::string &ConfigPath,
   }
 }
 
-} // namespace
+}  // namespace
 
 void ListContainers() {
-  for (const auto &File : ListContainerFiles()) {
+  for (const auto& File : ListContainerFiles()) {
     std::cout << ContainerDisplayName(File) << "\n";
   }
 }
 
-int RunContainer(const std::string &Name) {
+int RunContainer(const std::string& Name) {
   if (!ValidContainerName(Name)) {
     throw std::runtime_error("Invalid container name: " + Name);
   }
@@ -100,7 +98,7 @@ int RunContainer(const std::string &Name) {
   throw std::runtime_error("Incorrect config");
 }
 
-void RemoveContainer(const std::string &Name) {
+void RemoveContainer(const std::string& Name) {
   if (!ValidContainerName(Name)) {
     throw std::runtime_error("Invalid container name: " + Name);
   }
@@ -119,8 +117,8 @@ void RemoveContainer(const std::string &Name) {
   throw std::runtime_error("Incorrect config");
 }
 
-void RegisterContainer(const std::string &Name, const std::string &Path,
-                       const std::string &Backend) {
+void RegisterContainer(const std::string& Name, const std::string& Path,
+                       const std::string& Backend) {
   if (!ValidContainerName(Name)) {
     throw std::runtime_error("Invalid container name: " + Name);
   }
@@ -152,8 +150,8 @@ void RegisterContainer(const std::string &Name, const std::string &Path,
   dfmt::Info() << "Registered container " << Name;
 }
 
-void ConfigureContainer(const std::string &Name,
-                        const ContainerConfigUpdate &Update) {
+void ConfigureContainer(const std::string& Name,
+                        const ContainerConfigUpdate& Update) {
   if (!ValidContainerName(Name)) {
     throw std::runtime_error("Invalid container name: " + Name);
   }
@@ -190,7 +188,7 @@ void ClearRootfs() {
     return;
   }
   std::vector<std::filesystem::path> Entries;
-  for (const auto &Entry : It) {
+  for (const auto& Entry : It) {
     std::error_code EntryEc;
     if (Entry.is_directory(EntryEc)) {
       // Container rootfs directories live alongside cached archives.
@@ -198,13 +196,13 @@ void ClearRootfs() {
     }
     Entries.push_back(Entry.path());
   }
-  for (const auto &Entry : Entries) {
+  for (const auto& Entry : Entries) {
     (void)Run({"rm", "-rf", Entry.string()});
   }
-  for (const auto &Entry : Entries) {
+  for (const auto& Entry : Entries) {
     std::error_code RemoveEc;
     std::filesystem::remove_all(Entry, RemoveEc);
   }
 }
 
-} // namespace Daijin
+}  // namespace Daijin

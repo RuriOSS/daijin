@@ -13,12 +13,7 @@
 // limitations under the License.
 #include "image/registry.hpp"
 
-#include "dfmt.hpp"
-#include "image/download.hpp"
-#include "image/mirror.hpp"
-#include "system/filesystem.hpp"
-#include "system/process.hpp"
-#include "system/strings.hpp"
+#include <unistd.h>
 
 #include <algorithm>
 #include <cctype>
@@ -31,15 +26,21 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
-#include <unistd.h>
 #include <vector>
+
+#include "dfmt.hpp"
+#include "image/download.hpp"
+#include "image/mirror.hpp"
+#include "system/filesystem.hpp"
+#include "system/process.hpp"
+#include "system/strings.hpp"
 
 namespace Daijin {
 namespace {
 
 using Json = nlohmann::json;
 
-const Json *GetField(const Json &Value, const char *Key) {
+const Json* GetField(const Json& Value, const char* Key) {
   if (!Value.is_object()) {
     return nullptr;
   }
@@ -47,8 +48,8 @@ const Json *GetField(const Json &Value, const char *Key) {
   return It == Value.end() ? nullptr : &*It;
 }
 
-bool GetStringField(const Json &Value, const char *Key, std::string &Out) {
-  const Json *Field = GetField(Value, Key);
+bool GetStringField(const Json& Value, const char* Key, std::string& Out) {
+  const Json* Field = GetField(Value, Key);
   if (Field == nullptr || !Field->is_string()) {
     return false;
   }
@@ -56,8 +57,8 @@ bool GetStringField(const Json &Value, const char *Key, std::string &Out) {
   return true;
 }
 
-std::string UrlEncode(const std::string &Value) {
-  static const char *KHex = "0123456789ABCDEF";
+std::string UrlEncode(const std::string& Value) {
+  static const char* KHex = "0123456789ABCDEF";
   std::string Out;
   for (unsigned char Ch : Value) {
     if (std::isalnum(Ch) || Ch == '-' || Ch == '_' || Ch == '.' || Ch == '~') {
@@ -71,7 +72,7 @@ std::string UrlEncode(const std::string &Value) {
   return Out;
 }
 
-std::string JoinUrl(const std::string &Base, std::string Path) {
+std::string JoinUrl(const std::string& Base, std::string Path) {
   if (Path.empty()) {
     return Base;
   }
@@ -132,10 +133,10 @@ std::string AddLibraryPrefix(std::string Image) {
   return Image;
 }
 
-void FetchText(const std::string &Url,
-               const std::vector<std::string> &Headers, std::string &Output) {
+void FetchText(const std::string& Url, const std::vector<std::string>& Headers,
+               std::string& Output) {
   std::vector<std::string> Args = {"curl", "-fsSL"};
-  for (const auto &Header : Headers) {
+  for (const auto& Header : Headers) {
     Args.push_back("-H");
     Args.push_back(Header);
   }
@@ -148,7 +149,7 @@ void FetchText(const std::string &Url,
   Output = Result.Output;
 }
 
-std::string HeaderValue(const std::string &Headers, const std::string &Name) {
+std::string HeaderValue(const std::string& Headers, const std::string& Name) {
   std::string Result;
   std::istringstream Input(Headers);
   std::string Line;
@@ -168,7 +169,7 @@ std::string HeaderValue(const std::string &Headers, const std::string &Name) {
   return Result;
 }
 
-std::string AuthParam(const std::string &Header, const std::string &Name) {
+std::string AuthParam(const std::string& Header, const std::string& Name) {
   std::string LowerHeader = ToLower(Header);
   std::string LowerName = ToLower(Name);
   size_t From = 0;
@@ -177,8 +178,9 @@ std::string AuthParam(const std::string &Header, const std::string &Name) {
     if (Pos == std::string::npos) {
       return {};
     }
-    bool LeftOk = Pos == 0 ||
-                  !std::isalnum(static_cast<unsigned char>(LowerHeader[Pos - 1]));
+    bool LeftOk =
+        Pos == 0 ||
+        !std::isalnum(static_cast<unsigned char>(LowerHeader[Pos - 1]));
     size_t After = Pos + LowerName.size();
     while (After < Header.size() &&
            std::isspace(static_cast<unsigned char>(Header[After]))) {
@@ -210,15 +212,14 @@ std::string AuthParam(const std::string &Header, const std::string &Name) {
   }
 }
 
-std::string GetDockerToken(const std::string &Mirror,
-                           const std::string &Image) {
+std::string GetDockerToken(const std::string& Mirror,
+                           const std::string& Image) {
   std::string V2Url = Mirror + "/v2/";
   RunResult Probe =
       Capture({"curl", "-sS", "-L", "-I", "--max-time", "5", V2Url});
   std::string AuthHeader;
   if (Probe.Status == 0) {
-    AuthHeader =
-        HeaderValue(Probe.Output, "www-authenticate");
+    AuthHeader = HeaderValue(Probe.Output, "www-authenticate");
   }
 
   std::string Realm = AuthParam(AuthHeader, "realm");
@@ -239,13 +240,13 @@ std::string GetDockerToken(const std::string &Mirror,
   std::string Response;
   try {
     FetchText(TokenUrl, {}, Response);
-  } catch (const std::runtime_error &) {
+  } catch (const std::runtime_error&) {
     return {};
   }
   Json Root;
   try {
     Root = Json::parse(Response);
-  } catch (const Json::exception &) {
+  } catch (const Json::exception&) {
     return {};
   }
   std::string TokenValue;
@@ -258,20 +259,19 @@ std::string GetDockerToken(const std::string &Mirror,
   return {};
 }
 
-void FetchManifest(const std::string &Mirror, const std::string &Image,
-                   const std::string &Reference, const std::string &Token,
-                   const std::string &Accept, Json &Manifest) {
+void FetchManifest(const std::string& Mirror, const std::string& Image,
+                   const std::string& Reference, const std::string& Token,
+                   const std::string& Accept, Json& Manifest) {
   std::vector<std::string> Headers = {"Accept: " + Accept};
   if (!Token.empty()) {
     Headers.push_back("Authorization: Bearer " + Token);
   }
-  std::string Url =
-      Mirror + "/v2/" + Image + "/manifests/" + Reference;
+  std::string Url = Mirror + "/v2/" + Image + "/manifests/" + Reference;
   std::string Text;
   FetchText(Url, Headers, Text);
   try {
     Manifest = Json::parse(Text);
-  } catch (const Json::exception &) {
+  } catch (const Json::exception&) {
     throw std::runtime_error("invalid manifest JSON from " + Url);
   }
   if (!Manifest.is_object()) {
@@ -279,7 +279,7 @@ void FetchManifest(const std::string &Mirror, const std::string &Image,
   }
 }
 
-long long FetchContentLength(const std::string &Url) {
+long long FetchContentLength(const std::string& Url) {
   RunResult Result = Capture({"curl", "-sSIL", Url});
   if (Result.Status != 0) {
     return -1;
@@ -299,27 +299,24 @@ long long FetchContentLength(const std::string &Url) {
       continue;
     }
     std::string Value = Trim(Line.substr(Colon + 1));
-    char *End = nullptr;
+    char* End = nullptr;
     errno = 0;
     long long Parsed = std::strtoll(Value.c_str(), &End, 10);
-    if (End != Value.c_str() && *End == '\0' && errno != ERANGE &&
-        Parsed > 0) {
+    if (End != Value.c_str() && *End == '\0' && errno != ERANGE && Parsed > 0) {
       Size = Parsed;
     }
   }
   return Size;
 }
 
-const Json *SelectManifestForArch(const Json &Index,
-                                  const std::string &Arch) {
-  const Json *Manifests = GetField(Index, "manifests");
+const Json* SelectManifestForArch(const Json& Index, const std::string& Arch) {
+  const Json* Manifests = GetField(Index, "manifests");
   if (Manifests == nullptr || !Manifests->is_array()) {
     return nullptr;
   }
   auto It = std::find_if(
-      Manifests->begin(), Manifests->end(),
-      [&Arch](const Json &Entry) {
-        const Json *Platform = GetField(Entry, "platform");
+      Manifests->begin(), Manifests->end(), [&Arch](const Json& Entry) {
+        const Json* Platform = GetField(Entry, "platform");
         if (Platform == nullptr || !Platform->is_object()) {
           return false;
         }
@@ -332,10 +329,10 @@ const Json *SelectManifestForArch(const Json &Index,
   return It == Manifests->end() ? nullptr : &*It;
 }
 
-} // namespace
+}  // namespace
 
-void PullDockerImage(const std::string &Image, const std::string &Tag,
-                     const std::string &ContainerDir) {
+void PullDockerImage(const std::string& Image, const std::string& Tag,
+                     const std::string& ContainerDir) {
   if (!CommandExists("curl")) {
     throw std::runtime_error("curl is required to pull Docker images");
   }
@@ -356,7 +353,7 @@ void PullDockerImage(const std::string &Image, const std::string &Tag,
   FetchManifest(Mirror, NormalizedImage, Tag, Token, AcceptIndex, Manifest);
 
   if (GetField(Manifest, "layers") == nullptr) {
-    const Json *Selected = SelectManifestForArch(Manifest, Arch);
+    const Json* Selected = SelectManifestForArch(Manifest, Arch);
     if (Selected == nullptr) {
       throw std::runtime_error("no manifest found for architecture " + Arch);
     }
@@ -364,26 +361,25 @@ void PullDockerImage(const std::string &Image, const std::string &Tag,
     if (!GetStringField(*Selected, "digest", Digest) || Digest.empty()) {
       throw std::runtime_error("manifest entry has no digest");
     }
-    FetchManifest(Mirror, NormalizedImage, Digest, Token,
-                  AcceptManifest, Manifest);
+    FetchManifest(Mirror, NormalizedImage, Digest, Token, AcceptManifest,
+                  Manifest);
   }
 
-  const Json *Layers = GetField(Manifest, "layers");
+  const Json* Layers = GetField(Manifest, "layers");
   if (Layers == nullptr || !Layers->is_array()) {
     throw std::runtime_error("image manifest contains no layers");
   }
 
   MakeDirs(ContainerDir);
   size_t Index = 0;
-  for (const Json &Layer : *Layers) {
+  for (const Json& Layer : *Layers) {
     std::string Digest;
     if (!GetStringField(Layer, "digest", Digest) || Digest.empty()) {
       throw std::runtime_error("layer has no digest");
     }
     long long ExpectedSize = -1;
-    if (const Json *Size = GetField(Layer, "size");
-        Size != nullptr && Size->is_number() &&
-        Size->get<double>() > 0) {
+    if (const Json* Size = GetField(Layer, "size");
+        Size != nullptr && Size->is_number() && Size->get<double>() > 0) {
       ExpectedSize = static_cast<long long>(Size->get<double>());
     }
     std::string ShortDigest = Digest;
@@ -401,15 +397,15 @@ void PullDockerImage(const std::string &Image, const std::string &Tag,
   }
 }
 
-void PullLxcImage(const std::string &Distro, const std::string &Version,
-                  const std::string &ContainerDir) {
+void PullLxcImage(const std::string& Distro, const std::string& Version,
+                  const std::string& ContainerDir) {
   if (!CommandExists("curl")) {
     throw std::runtime_error("curl is required to pull LXC images");
   }
   const std::string Mirror = ResolveLxcMirror();
   const std::string Arch = LxcArchitecture();
   const std::string OfficialMirror = "https://images.linuxcontainers.org";
-  auto FetchIndex = [](const std::string &Base) {
+  auto FetchIndex = [](const std::string& Base) {
     std::string Text;
     FetchText(Base + "/meta/1.0/index-system", {}, Text);
     return Text;
@@ -419,7 +415,7 @@ void PullLxcImage(const std::string &Distro, const std::string &Version,
   std::set<std::string> AvailableArches;
   const std::string WantedDistro = ToLower(Distro);
   const std::string WantedVersion = ToLower(Version);
-  auto ParseIndex = [&](const std::string &IndexText) {
+  auto ParseIndex = [&](const std::string& IndexText) {
     ImageDir.clear();
     AvailableVersions.clear();
     AvailableArches.clear();
@@ -457,7 +453,7 @@ void PullLxcImage(const std::string &Distro, const std::string &Version,
   try {
     ParseIndex(FetchIndex(Mirror));
     Fetched = true;
-  } catch (const std::exception &Error) {
+  } catch (const std::exception& Error) {
     FetchError = Error.what();
   }
   if ((!Fetched || ImageDir.empty()) && Mirror != OfficialMirror) {
@@ -465,7 +461,7 @@ void PullLxcImage(const std::string &Distro, const std::string &Version,
       ParseIndex(FetchIndex(OfficialMirror));
       Fetched = true;
       EffectiveMirror = OfficialMirror;
-    } catch (const std::exception &Error) {
+    } catch (const std::exception& Error) {
       if (FetchError.empty()) {
         FetchError = Error.what();
       }
@@ -476,9 +472,9 @@ void PullLxcImage(const std::string &Distro, const std::string &Version,
                                                 : FetchError);
   }
   if (ImageDir.empty()) {
-    auto Join = [](const std::set<std::string> &Values) {
+    auto Join = [](const std::set<std::string>& Values) {
       std::string Out;
-      for (const auto &Value : Values) {
+      for (const auto& Value : Values) {
         if (!Out.empty()) {
           Out += ", ";
         }
@@ -489,13 +485,13 @@ void PullLxcImage(const std::string &Distro, const std::string &Version,
     std::string Message =
         "LXC image not found: " + Distro + " " + Version + " (" + Arch + ")";
     if (!AvailableVersions.empty()) {
-      Message += "\nAvailable versions for " + Arch + ": " +
-                 Join(AvailableVersions);
+      Message +=
+          "\nAvailable versions for " + Arch + ": " + Join(AvailableVersions);
     } else if (!AvailableArches.empty()) {
       Message += "\nAvailable architectures: " + Join(AvailableArches);
     }
-    Message += "\nHint: use `daijin install docker " + Distro + " " +
-               Version + "` for Docker images";
+    Message += "\nHint: use `daijin install docker " + Distro + " " + Version +
+               "` for Docker images";
     throw std::runtime_error(Message);
   }
 
@@ -512,4 +508,4 @@ void PullLxcImage(const std::string &Distro, const std::string &Version,
   DownloadAndExtract(Url, "", ContainerDir, ExpectedSize, "");
 }
 
-} // namespace Daijin
+}  // namespace Daijin

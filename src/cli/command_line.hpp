@@ -15,6 +15,6 @@
 
 namespace Daijin {
 
-int RunCli(int Argc, char **Argv);
+int RunCli(int Argc, char** Argv);
 
-} // namespace Daijin
+}  // namespace Daijin

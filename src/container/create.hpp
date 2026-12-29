@@ -13,9 +13,9 @@
 // limitations under the License.
 #pragma once
 
-#include "image/pull.hpp"
-
 #include <string>
+
+#include "image/pull.hpp"
 
 namespace Daijin {
 
@@ -27,6 +27,6 @@ struct CreateRequest {
 
 // Creates a container from an already specified rootfs request.
 // Throws std::runtime_error on failure.
-void CreateContainer(const CreateRequest &Request);
+void CreateContainer(const CreateRequest& Request);
 
-} // namespace Daijin
+}  // namespace Daijin

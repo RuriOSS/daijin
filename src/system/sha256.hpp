@@ -21,13 +21,13 @@
 namespace Daijin {
 
 class Sha256 {
-public:
+ public:
   Sha256();
 
-  void Update(const void *Data, size_t Size);
+  void Update(const void* Data, size_t Size);
   std::string FinalHex();
 
-private:
+ private:
   void Transform(const uint8_t Block[64]);
 
   std::array<uint32_t, 8> State{};
@@ -36,4 +36,4 @@ private:
   uint64_t TotalBytes = 0;
 };
 
-} // namespace Daijin
+}  // namespace Daijin

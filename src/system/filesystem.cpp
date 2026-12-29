@@ -19,7 +19,7 @@
 
 namespace Daijin {
 
-void MakeDirs(const std::string &Path) {
+void MakeDirs(const std::string& Path) {
   if (Path.empty()) {
     return;
   }
@@ -27,7 +27,7 @@ void MakeDirs(const std::string &Path) {
   std::filesystem::create_directories(Path, Ec);
 }
 
-void WriteTextFile(const std::string &Path, const std::string &Content) {
+void WriteTextFile(const std::string& Path, const std::string& Content) {
   std::filesystem::path FsPath(Path);
   if (FsPath.has_parent_path()) {
     MakeDirs(FsPath.parent_path().string());
@@ -42,13 +42,13 @@ void WriteTextFile(const std::string &Path, const std::string &Content) {
   }
 }
 
-void ChmodPath(const std::string &Path, mode_t Mode) {
+void ChmodPath(const std::string& Path, mode_t Mode) {
   (void)::chmod(Path.c_str(), Mode);
 }
 
-bool PathExists(const std::string &Path) {
+bool PathExists(const std::string& Path) {
   std::error_code Ec;
   return std::filesystem::exists(Path, Ec);
 }
 
-} // namespace Daijin
+}  // namespace Daijin

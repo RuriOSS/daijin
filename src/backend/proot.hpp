@@ -27,10 +27,10 @@ struct ProotOptions {
   std::vector<std::string> Command;
 };
 
-std::vector<std::string> BuildProotCommand(const ProotOptions &Options);
+std::vector<std::string> BuildProotCommand(const ProotOptions& Options);
 
 // Launches proot. When replaceProcess is true the current process is replaced
 // with proot (used for interactive containers); otherwise it waits.
-int LaunchProot(const ProotOptions &Options, bool ReplaceProcess);
+int LaunchProot(const ProotOptions& Options, bool ReplaceProcess);
 
-} // namespace Daijin
+}  // namespace Daijin

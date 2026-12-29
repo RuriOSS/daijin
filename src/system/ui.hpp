@@ -16,11 +16,11 @@
 namespace Daijin::Ui {
 
 // Colors used by the original shell implementation.
-inline constexpr const char *KReset = "\033[0m";
+inline constexpr const char* KReset = "\033[0m";
 
 void ResetProgress();
 void ShowProgress(double Fraction);
 void FinishProgress();
 void AbortProgress();
 
-} // namespace Daijin::Ui
+}  // namespace Daijin::Ui

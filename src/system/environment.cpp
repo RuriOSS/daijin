@@ -17,8 +17,8 @@
 
 namespace Daijin {
 
-std::vector<EnvironmentVariable>
-ContainerEnvironment(const std::string &ContainerType) {
+std::vector<EnvironmentVariable> ContainerEnvironment(
+    const std::string& ContainerType) {
   return {
       {"PATH", "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"},
       {"HOME", "/root"},
@@ -32,11 +32,11 @@ ContainerEnvironment(const std::string &ContainerType) {
   };
 }
 
-void ApplyEnvironment(const std::vector<EnvironmentVariable> &Environment) {
+void ApplyEnvironment(const std::vector<EnvironmentVariable>& Environment) {
   clearenv();
-  for (const auto &Variable : Environment) {
+  for (const auto& Variable : Environment) {
     setenv(Variable.Name.c_str(), Variable.Value.c_str(), 1);
   }
 }
 
-} // namespace Daijin
+}  // namespace Daijin

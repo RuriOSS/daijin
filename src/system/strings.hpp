@@ -19,7 +19,7 @@
 namespace Daijin {
 
 std::string Trim(std::string S);
-std::vector<std::string> SplitShellWords(const std::string &S);
+std::vector<std::string> SplitShellWords(const std::string& S);
 std::string ToLower(std::string Value);
 
-} // namespace Daijin
+}  // namespace Daijin

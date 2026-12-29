@@ -13,15 +13,16 @@
 // limitations under the License.
 #include "system/process.hpp"
 
-#include <cerrno>
-#include <cstdlib>
-#include <filesystem>
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include <cerrno>
+#include <cstdlib>
+#include <filesystem>
+
 namespace Daijin {
 
-RunResult Run(const std::vector<std::string> &Args, RunOptions Opts) {
+RunResult Run(const std::vector<std::string>& Args, RunOptions Opts) {
   RunResult Result;
   if (Args.empty()) {
     Result.Status = 1;
@@ -73,10 +74,10 @@ RunResult Run(const std::vector<std::string> &Args, RunOptions Opts) {
     if (Opts.Environment != nullptr) {
       ApplyEnvironment(*Opts.Environment);
     }
-    std::vector<char *> Raw;
+    std::vector<char*> Raw;
     Raw.reserve(Argv.size() + 1);
-    for (auto &Arg : Argv) {
-      Raw.push_back(const_cast<char *>(Arg.c_str()));
+    for (auto& Arg : Argv) {
+      Raw.push_back(const_cast<char*>(Arg.c_str()));
     }
     Raw.push_back(nullptr);
     execvp(Raw[0], Raw.data());
@@ -88,7 +89,7 @@ RunResult Run(const std::vector<std::string> &Args, RunOptions Opts) {
   }
   if (Opts.StdinData != nullptr) {
     close(InPipe[0]);
-    const char *Data = Opts.StdinData->data();
+    const char* Data = Opts.StdinData->data();
     size_t Remaining = Opts.StdinData->size();
     while (Remaining > 0) {
       ssize_t Written = write(InPipe[1], Data, Remaining);
@@ -123,17 +124,17 @@ RunResult Run(const std::vector<std::string> &Args, RunOptions Opts) {
   return Result;
 }
 
-RunResult Capture(const std::vector<std::string> &Args) {
+RunResult Capture(const std::vector<std::string>& Args) {
   RunOptions Opts;
   Opts.Capture = true;
   return Run(Args, Opts);
 }
 
-std::string ResolveExecutable(const std::string &Name) {
+std::string ResolveExecutable(const std::string& Name) {
   if (Name.find('/') != std::string::npos) {
     return Name;
   }
-  const char *PathEnv = std::getenv("PATH");
+  const char* PathEnv = std::getenv("PATH");
   if (PathEnv == nullptr) {
     return {};
   }
@@ -160,11 +161,11 @@ std::string ResolveExecutable(const std::string &Name) {
   return {};
 }
 
-bool CommandExists(const std::string &Name) {
+bool CommandExists(const std::string& Name) {
   if (Name.find('/') != std::string::npos) {
     return access(Name.c_str(), X_OK) == 0;
   }
-  const char *PathEnv = std::getenv("PATH");
+  const char* PathEnv = std::getenv("PATH");
   if (PathEnv == nullptr) {
     return false;
   }
@@ -201,4 +202,4 @@ std::string CurrentExePath() {
   return Path.string();
 }
 
-} // namespace Daijin
+}  // namespace Daijin

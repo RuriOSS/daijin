@@ -13,9 +13,9 @@
 // limitations under the License.
 #include "container/fixup.hpp"
 
+#include "config/paths.hpp"
 #include "system/filesystem.hpp"
 #include "system/incbin.hpp"
-#include "config/paths.hpp"
 
 #ifndef DAIJIN_FIXUP_SCRIPT
 #error "DAIJIN_FIXUP_SCRIPT must be defined"
@@ -25,13 +25,13 @@ INCBIN(FixupScript, DAIJIN_FIXUP_SCRIPT);
 
 namespace Daijin {
 
-const char *FixupScript() {
+const char* FixupScript() {
   static const std::string Script(
-      reinterpret_cast<const char *>(FixupScriptData), FixupScriptSize());
+      reinterpret_cast<const char*>(FixupScriptData), FixupScriptSize());
   return Script.c_str();
 }
 
-void InstallFixupInContainer(const std::string &ContainerDir) {
+void InstallFixupInContainer(const std::string& ContainerDir) {
   std::string Directory = ContainerDir + "/tmp";
   MakeDirs(Directory);
   std::string Path = Directory + "/fixup.sh";
@@ -46,4 +46,4 @@ void InstallFixupInHostTmp() {
   ChmodPath(Path, 0777);
 }
 
-} // namespace Daijin
+}  // namespace Daijin

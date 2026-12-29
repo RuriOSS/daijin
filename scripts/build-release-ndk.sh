@@ -18,26 +18,26 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
 case "$TERMUX_ARCH" in
-  aarch64)
-    ANDROID_TRIPLE="aarch64-linux-android"
-    BAZEL_CPU="aarch64"
-    BAZEL_PLATFORM="//:target_aarch64"
-    ;;
-  x86_64)
-    ANDROID_TRIPLE="x86_64-linux-android"
-    BAZEL_CPU="k8"
-    BAZEL_PLATFORM="//:target_x86_64"
-    ;;
-  *)
-    echo "error: unsupported architecture: $TERMUX_ARCH" >&2
-    exit 1
-    ;;
+aarch64)
+  ANDROID_TRIPLE="aarch64-linux-android"
+  BAZEL_CPU="aarch64"
+  BAZEL_PLATFORM="//:target_aarch64"
+  ;;
+x86_64)
+  ANDROID_TRIPLE="x86_64-linux-android"
+  BAZEL_CPU="k8"
+  BAZEL_PLATFORM="//:target_x86_64"
+  ;;
+*)
+  echo "error: unsupported architecture: $TERMUX_ARCH" >&2
+  exit 1
+  ;;
 esac
 
 find_ndk() {
   local candidate
   for candidate in "${ANDROID_NDK_LATEST_HOME:-}" "${ANDROID_NDK_HOME:-}" \
-                   "${ANDROID_NDK_ROOT:-}" "${ANDROID_NDK:-}"; do
+    "${ANDROID_NDK_ROOT:-}" "${ANDROID_NDK:-}"; do
     if [ -n "$candidate" ] && [ -d "$candidate/toolchains/llvm/prebuilt" ]; then
       echo "$candidate"
       return 0
@@ -83,7 +83,7 @@ mkdir -p "$WORK_DIR"
 # NDK C driver for C sources, the C++ driver for C++ sources and links, and
 # leaves probing invocations on the C driver.
 CC_WRAPPER="$WORK_DIR/android-clang"
-cat > "$CC_WRAPPER" <<EOF
+cat >"$CC_WRAPPER" <<EOF
 #!/bin/sh
 set -eu
 clang="$NDK_CLANG"

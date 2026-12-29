@@ -19,12 +19,12 @@ namespace Daijin {
 
 // Downloads and extracts a Docker image into ContainerDir.
 // Throws std::runtime_error on failure.
-void PullDockerImage(const std::string &Image, const std::string &Tag,
-                     const std::string &ContainerDir);
+void PullDockerImage(const std::string& Image, const std::string& Tag,
+                     const std::string& ContainerDir);
 
 // Downloads and extracts an LXC rootfs image into ContainerDir.
 // Throws std::runtime_error on failure.
-void PullLxcImage(const std::string &Distro, const std::string &Version,
-                  const std::string &ContainerDir);
+void PullLxcImage(const std::string& Distro, const std::string& Version,
+                  const std::string& ContainerDir);
 
-} // namespace Daijin
+}  // namespace Daijin

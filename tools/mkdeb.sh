@@ -24,7 +24,7 @@ chmod 0755 "$BIN_DST"
 
 SIZE="$(du -sk "$ROOT" | awk '{print $1}')"
 
-cat > "$ROOT/DEBIAN/control" <<CONTROL
+cat >"$ROOT/DEBIAN/control" <<CONTROL
 Package: $PACKAGE
 Architecture: $ARCH
 Installed-Size: $SIZE

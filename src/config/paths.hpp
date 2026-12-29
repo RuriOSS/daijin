@@ -40,4 +40,4 @@ inline const std::string Etc = Prefix + "/etc/daijin";
 inline const std::string Config = Etc + "/config.json";
 inline const std::string UserConfig = Home + "/.config/daijin/config.json";
 
-} // namespace Daijin::Paths
+}  // namespace Daijin::Paths

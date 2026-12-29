@@ -18,15 +18,15 @@
 namespace Daijin {
 namespace {
 
-std::string HelpEntry(const std::string &Option,
-                      const std::string &Description) {
+std::string HelpEntry(const std::string& Option,
+                      const std::string& Description) {
   constexpr size_t Width = 46;
   std::string Line = "  " + Option;
   size_t Dots = Line.size() < Width ? Width - Line.size() : 1;
   return Line + " " + std::string(Dots, '.') + ": " + Description + "\n";
 }
 
-} // namespace
+}  // namespace
 
 std::string HelpText() {
   std::string Help;
@@ -45,14 +45,13 @@ std::string HelpText() {
   Help += HelpEntry("list", "List containers");
   Help += HelpEntry("config container <name>",
                     "View or modify container configuration");
-  Help += HelpEntry("config mirror [show]",
-                    "Show effective mirror sources");
+  Help += HelpEntry("config mirror [show]", "Show effective mirror sources");
   Help += HelpEntry("config mirror set <docker|lxc> <url>",
                     "Set a mirror source in user config");
   Help += HelpEntry("config mirror <docker|lxc> <url>",
                     "Shortcut for config mirror set");
-  Help += HelpEntry("config mirror unset <docker|lxc>",
-                    "Remove a mirror override");
+  Help +=
+      HelpEntry("config mirror unset <docker|lxc>", "Remove a mirror override");
   Help += HelpEntry("config mirror reset", "Remove all mirror overrides");
   Help += HelpEntry("clean-rootfs", "Clean cached rootfs files");
   Help += HelpEntry("proot", "Run a proot container");
@@ -75,4 +74,4 @@ std::string HelpText() {
 
 void PrintHelp() { dfmt::Info() << HelpText(); }
 
-} // namespace Daijin
+}  // namespace Daijin

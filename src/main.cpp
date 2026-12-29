@@ -11,20 +11,20 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
-#include "cli/arguments.hpp"
-#include "cli/command_line.hpp"
-#include "dfmt.hpp"
-#include "cli/help.hpp"
-
 #include <exception>
 
-int main(int Argc, char **Argv) {
+#include "cli/arguments.hpp"
+#include "cli/command_line.hpp"
+#include "cli/help.hpp"
+#include "dfmt.hpp"
+
+int main(int Argc, char** Argv) {
   try {
     return Daijin::RunCli(Argc, Argv);
-  } catch (const Daijin::HelpRequested &) {
+  } catch (const Daijin::HelpRequested&) {
     Daijin::PrintHelp();
     return 0;
-  } catch (const std::exception &E) {
+  } catch (const std::exception& E) {
     dfmt::Error() << E.what();
     dfmt_print_ruri_error_art(stderr);
     return 1;

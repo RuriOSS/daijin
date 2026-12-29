@@ -13,10 +13,10 @@
 // limitations under the License.
 #pragma once
 
-#include "system/environment.hpp"
-
 #include <string>
 #include <vector>
+
+#include "system/environment.hpp"
 
 namespace Daijin {
 
@@ -24,9 +24,9 @@ struct RunOptions {
   // Capture stdout instead of inheriting it.
   bool Capture = false;
   // Bind stdin to the given data, like `printf ... | command`.
-  const std::string *StdinData = nullptr;
+  const std::string* StdinData = nullptr;
   // Replace the child's entire environment when non-null.
-  const std::vector<EnvironmentVariable> *Environment = nullptr;
+  const std::vector<EnvironmentVariable>* Environment = nullptr;
 };
 
 struct RunResult {
@@ -36,13 +36,13 @@ struct RunResult {
 
 // Runs an external command, returning its exit status and, when requested,
 // its stdout.
-RunResult Run(const std::vector<std::string> &Args, RunOptions Opts = {});
+RunResult Run(const std::vector<std::string>& Args, RunOptions Opts = {});
 
 // Runs an external command and captures its stdout.
-RunResult Capture(const std::vector<std::string> &Args);
+RunResult Capture(const std::vector<std::string>& Args);
 
-std::string ResolveExecutable(const std::string &Name);
-bool CommandExists(const std::string &Name);
+std::string ResolveExecutable(const std::string& Name);
+bool CommandExists(const std::string& Name);
 std::string CurrentExePath();
 
-} // namespace Daijin
+}  // namespace Daijin

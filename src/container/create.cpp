@@ -13,24 +13,22 @@
 // limitations under the License.
 #include "container/create.hpp"
 
-#include "system/filesystem.hpp"
-#include "config/config.hpp"
-#include "container/fixup.hpp"
-#include "config/paths.hpp"
-#include "backend/proot.hpp"
-#include "image/pull.hpp"
-
 #include <filesystem>
 #include <stdexcept>
+
+#include "backend/proot.hpp"
+#include "config/config.hpp"
+#include "config/paths.hpp"
+#include "container/fixup.hpp"
+#include "image/pull.hpp"
+#include "system/filesystem.hpp"
 
 namespace Daijin {
 namespace {
 
-bool ValidBackend(const std::string &Backend) {
-  return Backend == "proot";
-}
+bool ValidBackend(const std::string& Backend) { return Backend == "proot"; }
 
-void SetupProotContainer(const PulledRootfs &Pulled) {
+void SetupProotContainer(const PulledRootfs& Pulled) {
   InstallFixupInContainer(Pulled.ContainerDir);
   InstallFixupInHostTmp();
 
@@ -50,9 +48,9 @@ void SetupProotContainer(const PulledRootfs &Pulled) {
                 SerializeContainerConfig(Config));
 }
 
-} // namespace
+}  // namespace
 
-void CreateContainer(const CreateRequest &Request) {
+void CreateContainer(const CreateRequest& Request) {
   if (!ValidBackend(Request.Backend)) {
     throw std::runtime_error("Invalid backend: " + Request.Backend);
   }
@@ -73,4 +71,4 @@ void CreateContainer(const CreateRequest &Request) {
   }
 }
 
-} // namespace Daijin
+}  // namespace Daijin

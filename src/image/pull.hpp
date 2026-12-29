@@ -30,7 +30,8 @@ struct PullRequest {
   // LXC source.
   std::string Distro;
   std::string Version;
-  // Optional container name. A distro-version-time name is generated when empty.
+  // Optional container name. A distro-version-time name is generated when
+  // empty.
   std::string Name;
 };
 
@@ -42,6 +43,6 @@ struct PulledRootfs {
 };
 
 // Fetches a rootfs without any interactive prompts.
-PulledRootfs PullRootfs(const PullRequest &Request);
+PulledRootfs PullRootfs(const PullRequest& Request);
 
-} // namespace Daijin
+}  // namespace Daijin

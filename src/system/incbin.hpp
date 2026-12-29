@@ -24,18 +24,18 @@
 #define DAIJIN_INCBIN_STRINGIFY_IMPL(Value) #Value
 #define DAIJIN_INCBIN_STRINGIFY(Value) DAIJIN_INCBIN_STRINGIFY_IMPL(Value)
 
-#define INCBIN(Name, File)                                                     \
+#define INCBIN(Name, File)                                                       \
   __asm__(".pushsection .rodata\n"                                             \
           ".globl " #Name "Data\n"                                             \
           #Name "Data:\n"                                                      \
           ".incbin " DAIJIN_INCBIN_STRINGIFY(File) "\n"                        \
           ".globl " #Name "End\n"                                              \
           #Name "End:\n"                                                       \
-          ".popsection\n");                                                    \
-  extern "C" {                                                                 \
-  extern const unsigned char Name##Data[];                                     \
-  extern const unsigned char Name##End[];                                      \
-  }                                                                            \
-  inline std::size_t Name##Size() {                                            \
-    return static_cast<std::size_t>(Name##End - Name##Data);                   \
+          ".popsection\n"); \
+  extern "C" {                                                                   \
+  extern const unsigned char Name##Data[];                                       \
+  extern const unsigned char Name##End[];                                        \
+  }                                                                              \
+  inline std::size_t Name##Size() {                                              \
+    return static_cast<std::size_t>(Name##End - Name##Data);                     \
   }

@@ -21,4 +21,4 @@ namespace Daijin {
 std::string ResolveDockerMirror();
 std::string ResolveLxcMirror();
 
-} // namespace Daijin
+}  // namespace Daijin

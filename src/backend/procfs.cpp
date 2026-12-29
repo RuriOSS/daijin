@@ -13,14 +13,14 @@
 // limitations under the License.
 #include "backend/procfs.hpp"
 
+#include <filesystem>
+#include <stdexcept>
+#include <string>
+
 #include "config/paths.hpp"
 #include "system/archive.hpp"
 #include "system/filesystem.hpp"
 #include "system/incbin.hpp"
-
-#include <filesystem>
-#include <stdexcept>
-#include <string>
 
 #ifndef DAIJIN_PROC_ARCHIVE
 #error "DAIJIN_PROC_ARCHIVE must be defined"
@@ -44,7 +44,7 @@ std::string EnsureProcFiles() {
 
   try {
     ExtractArchiveFromMemory(ProcArchiveData, ProcArchiveSize(), TempDir);
-  } catch (const std::exception &Error) {
+  } catch (const std::exception& Error) {
     std::filesystem::remove_all(TempDir, Ec);
     throw std::runtime_error(std::string("Failed to extract embedded proc "
                                          "archive: ") +
@@ -62,4 +62,4 @@ std::string EnsureProcFiles() {
   return ProcDir;
 }
 
-} // namespace Daijin
+}  // namespace Daijin

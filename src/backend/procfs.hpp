@@ -20,4 +20,4 @@ namespace Daijin {
 // Extracts the embedded proc.tar.xz into a cache directory and returns it.
 std::string EnsureProcFiles();
 
-} // namespace Daijin
+}  // namespace Daijin

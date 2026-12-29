@@ -13,8 +13,7 @@
 // limitations under the License.
 #include "image/mirror.hpp"
 
-#include "config/config.hpp"
-#include "system/strings.hpp"
+#include <unistd.h>
 
 #include <algorithm>
 #include <cstdlib>
@@ -22,7 +21,9 @@
 #include <ctime>
 #include <fstream>
 #include <string>
-#include <unistd.h>
+
+#include "config/config.hpp"
+#include "system/strings.hpp"
 
 namespace Daijin {
 namespace {
@@ -40,10 +41,10 @@ std::string BaseUrl(std::string Mirror) {
   return "https://" + Mirror;
 }
 
-bool IsChinaTimeZoneName(const std::string &Zone) {
-  static const char *KChinaZones[] = {
+bool IsChinaTimeZoneName(const std::string& Zone) {
+  static const char* KChinaZones[] = {
       "Asia/Shanghai", "Asia/Chongqing", "Asia/Harbin", "Asia/Urumqi",
-      "Asia/Kashgar",  "Asia/Hong_Kong", "Asia/Macau",   "PRC",
+      "Asia/Kashgar",  "Asia/Hong_Kong", "Asia/Macau",  "PRC",
       "CST-8",
   };
   return std::find(std::begin(KChinaZones), std::end(KChinaZones), Zone) !=
@@ -59,7 +60,7 @@ std::string NormalizeTimeZone(std::string Zone) {
 }
 
 bool IsMainlandChinaRegion() {
-  const char *TzEnv = std::getenv("TZ");
+  const char* TzEnv = std::getenv("TZ");
   if (TzEnv != nullptr && *TzEnv != '\0') {
     if (IsChinaTimeZoneName(NormalizeTimeZone(TzEnv))) {
       return true;
@@ -90,7 +91,7 @@ bool IsMainlandChinaRegion() {
   }
 
   std::time_t Now = std::time(nullptr);
-  struct tm Local {};
+  struct tm Local{};
   if (::localtime_r(&Now, &Local) != nullptr) {
     char Offset[16];
     if (std::strftime(Offset, sizeof(Offset), "%z", &Local) > 0 &&
@@ -102,7 +103,7 @@ bool IsMainlandChinaRegion() {
 }
 
 std::string DockerMirror() {
-  const char *Env = std::getenv("DAIJIN_DOCKER_MIRROR");
+  const char* Env = std::getenv("DAIJIN_DOCKER_MIRROR");
   if (Env != nullptr && *Env != '\0') {
     return BaseUrl(Env);
   }
@@ -118,7 +119,7 @@ std::string DockerMirror() {
 }
 
 std::string LxcMirror() {
-  const char *Env = std::getenv("DAIJIN_LXC_MIRROR");
+  const char* Env = std::getenv("DAIJIN_LXC_MIRROR");
   if (Env != nullptr && *Env != '\0') {
     return BaseUrl(Env);
   }
@@ -133,9 +134,9 @@ std::string LxcMirror() {
   return "https://images.linuxcontainers.org";
 }
 
-} // namespace
+}  // namespace
 
 std::string ResolveDockerMirror() { return DockerMirror(); }
 std::string ResolveLxcMirror() { return LxcMirror(); }
 
-} // namespace Daijin
+}  // namespace Daijin

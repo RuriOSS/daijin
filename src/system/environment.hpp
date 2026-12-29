@@ -24,9 +24,9 @@ struct EnvironmentVariable {
 };
 
 // Returns the clean environment used for processes inside a container.
-std::vector<EnvironmentVariable>
-ContainerEnvironment(const std::string &ContainerType);
+std::vector<EnvironmentVariable> ContainerEnvironment(
+    const std::string& ContainerType);
 // Replaces the current process environment.
-void ApplyEnvironment(const std::vector<EnvironmentVariable> &Environment);
+void ApplyEnvironment(const std::vector<EnvironmentVariable>& Environment);
 
-} // namespace Daijin
+}  // namespace Daijin

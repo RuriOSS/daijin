@@ -19,6 +19,6 @@ namespace Daijin {
 
 // Returns the configured login shell for root from the container's
 // /etc/passwd, falling back to /bin/sh.
-std::string GuestRootShell(const std::string &ContainerDir);
+std::string GuestRootShell(const std::string& ContainerDir);
 
-} // namespace Daijin
+}  // namespace Daijin

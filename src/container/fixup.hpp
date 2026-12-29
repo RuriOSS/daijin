@@ -20,12 +20,12 @@ namespace Daijin {
 // The Android/network fixup payload is embedded at build time from
 // share/fixup.sh. It must execute inside the container, so it stays a
 // shell script even though all of daijin's orchestration is C++.
-const char *FixupScript();
+const char* FixupScript();
 
 // Writes the fixup payload to <container>/tmp/fixup.sh.
-void InstallFixupInContainer(const std::string &ContainerDir);
+void InstallFixupInContainer(const std::string& ContainerDir);
 
 // Writes the fixup payload to the host tmp dir, which proot mounts at /tmp.
 void InstallFixupInHostTmp();
 
-} // namespace Daijin
+}  // namespace Daijin

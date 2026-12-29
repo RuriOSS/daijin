@@ -13,22 +13,23 @@
 // limitations under the License.
 #include "image/download.hpp"
 
-#include "system/archive.hpp"
-#include "system/sha256.hpp"
-#include "system/filesystem.hpp"
-#include "system/strings.hpp"
-#include "system/ui.hpp"
+#include <fcntl.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
 #include <array>
 #include <cerrno>
 #include <cstdlib>
 #include <cstring>
-#include <fcntl.h>
 #include <stdexcept>
 #include <string>
-#include <sys/wait.h>
-#include <unistd.h>
 #include <vector>
+
+#include "system/archive.hpp"
+#include "system/filesystem.hpp"
+#include "system/sha256.hpp"
+#include "system/strings.hpp"
+#include "system/ui.hpp"
 
 namespace Daijin {
 namespace {
@@ -55,12 +56,12 @@ int WaitExitCode(pid_t Pid) {
   return 1;
 }
 
-void SpawnProcess(const std::vector<std::string> &Args, int StdinFd,
-                  int StdoutFd, pid_t *Pid) {
-  std::vector<char *> Raw;
+void SpawnProcess(const std::vector<std::string>& Args, int StdinFd,
+                  int StdoutFd, pid_t* Pid) {
+  std::vector<char*> Raw;
   Raw.reserve(Args.size() + 1);
-  for (const auto &Arg : Args) {
-    Raw.push_back(const_cast<char *>(Arg.c_str()));
+  for (const auto& Arg : Args) {
+    Raw.push_back(const_cast<char*>(Arg.c_str()));
   }
   Raw.push_back(nullptr);
   pid_t Child = ::fork();
@@ -80,8 +81,8 @@ void SpawnProcess(const std::vector<std::string> &Args, int StdinFd,
   *Pid = Child;
 }
 
-void SpawnCurl(const std::string &Url, const std::string &Token, pid_t *Pid,
-               int *ReadFd) {
+void SpawnCurl(const std::string& Url, const std::string& Token, pid_t* Pid,
+               int* ReadFd) {
   int OutputPipe[2];
   if (!MakePipe(OutputPipe)) {
     throw std::runtime_error("failed to create download pipe");
@@ -103,11 +104,11 @@ void SpawnCurl(const std::string &Url, const std::string &Token, pid_t *Pid,
   *ReadFd = OutputPipe[0];
 }
 
-} // namespace
+}  // namespace
 
-void DownloadAndExtract(const std::string &Url, const std::string &Token,
-                        const std::string &Dir, long long ExpectedSize,
-                        const std::string &ExpectedDigest,
+void DownloadAndExtract(const std::string& Url, const std::string& Token,
+                        const std::string& Dir, long long ExpectedSize,
+                        const std::string& ExpectedDigest,
                         bool HandleWhiteouts) {
   MakeDirs(Dir);
 
@@ -127,7 +128,7 @@ void DownloadAndExtract(const std::string &Url, const std::string &Token,
   std::string FailureMessage;
   std::string StreamError;
 
-  auto ConsumeChunk = [&](const char *Data, size_t Size) -> bool {
+  auto ConsumeChunk = [&](const char* Data, size_t Size) -> bool {
     GotData = true;
     if (WantHash) {
       Hasher.Update(Data, Size);
@@ -142,7 +143,7 @@ void DownloadAndExtract(const std::string &Url, const std::string &Token,
 
   try {
     ExtractArchive(
-        [&](char *BufferPtr, size_t Capacity) -> ssize_t {
+        [&](char* BufferPtr, size_t Capacity) -> ssize_t {
           ssize_t Count = 0;
           do {
             Count = ::read(CurlReadFd, BufferPtr, Capacity);
@@ -151,13 +152,14 @@ void DownloadAndExtract(const std::string &Url, const std::string &Token,
             StreamError = "failed to read download stream";
             return -1;
           }
-          if (Count > 0 && !ConsumeChunk(BufferPtr, static_cast<size_t>(Count))) {
+          if (Count > 0 &&
+              !ConsumeChunk(BufferPtr, static_cast<size_t>(Count))) {
             return -1;
           }
           return Count;
         },
         Dir, HandleWhiteouts);
-  } catch (const std::exception &Error) {
+  } catch (const std::exception& Error) {
     Failed = true;
     FailureMessage = StreamError.empty() ? Error.what() : StreamError;
   }
@@ -215,4 +217,4 @@ void DownloadAndExtract(const std::string &Url, const std::string &Token,
   Ui::FinishProgress();
 }
 
-} // namespace Daijin
+}  // namespace Daijin

@@ -13,15 +13,15 @@
 // limitations under the License.
 #include "backend/guest.hpp"
 
-#include "system/filesystem.hpp"
-
 #include <fstream>
 #include <sstream>
 #include <vector>
 
+#include "system/filesystem.hpp"
+
 namespace Daijin {
 
-std::string GuestRootShell(const std::string &ContainerDir) {
+std::string GuestRootShell(const std::string& ContainerDir) {
   std::ifstream Passwd(ContainerDir + "/etc/passwd");
   std::string Line;
   while (std::getline(Passwd, Line)) {
@@ -35,7 +35,7 @@ std::string GuestRootShell(const std::string &ContainerDir) {
       Fields.push_back(Field);
     }
     if (Fields.size() >= 7 && Fields[2] == "0") {
-      const std::string &Shell = Fields[6];
+      const std::string& Shell = Fields[6];
       if (!Shell.empty() && Shell[0] == '/' &&
           PathExists(ContainerDir + Shell)) {
         return Shell;
@@ -46,4 +46,4 @@ std::string GuestRootShell(const std::string &ContainerDir) {
   return "/bin/sh";
 }
 
-} // namespace Daijin
+}  // namespace Daijin

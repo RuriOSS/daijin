@@ -13,14 +13,15 @@
 // limitations under the License.
 #pragma once
 
-#include <string>
 #include <sys/stat.h>
+
+#include <string>
 
 namespace Daijin {
 
-void WriteTextFile(const std::string &Path, const std::string &Content);
-void ChmodPath(const std::string &Path, mode_t Mode);
-void MakeDirs(const std::string &Path);
-bool PathExists(const std::string &Path);
+void WriteTextFile(const std::string& Path, const std::string& Content);
+void ChmodPath(const std::string& Path, mode_t Mode);
+void MakeDirs(const std::string& Path);
+bool PathExists(const std::string& Path);
 
-} // namespace Daijin
+}  // namespace Daijin

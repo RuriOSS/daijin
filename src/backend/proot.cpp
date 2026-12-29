@@ -13,61 +13,77 @@
 // limitations under the License.
 #include "backend/proot.hpp"
 
-#include "backend/procfs.hpp"
-#include "backend/guest.hpp"
-#include "system/filesystem.hpp"
-#include "system/process.hpp"
-#include "system/strings.hpp"
-#include "system/ui.hpp"
-#include "config/paths.hpp"
+#include <unistd.h>
 
 #include <cstdio>
 #include <cstdlib>
 #include <iostream>
-#include <unistd.h>
+
+#include "backend/guest.hpp"
+#include "backend/procfs.hpp"
+#include "config/paths.hpp"
+#include "system/filesystem.hpp"
+#include "system/process.hpp"
+#include "system/strings.hpp"
+#include "system/ui.hpp"
 
 namespace Daijin {
 namespace {
 
-const char *const KProcFiles[] = {
-    "buddyinfo", "cgroups",     "consoles",   "crypto",    "devices",
-    "diskstats", "execdomains", "fb",         "filesystems", "interrupts",
-    "iomem",     "ioports",     "kallsyms",   "key-users", "keys",
-    "kpageflags", "loadavg",    "locks",      "misc",      "modules",
-    "pagetypeinfo", "partitions", "sched_debug", "softirqs", "stat",
-    "timer_list", "uptime",     "version",    "vmallocinfo", "vmstat",
+const char* const KProcFiles[] = {
+    "buddyinfo",    "cgroups",     "consoles",    "crypto",      "devices",
+    "diskstats",    "execdomains", "fb",          "filesystems", "interrupts",
+    "iomem",        "ioports",     "kallsyms",    "key-users",   "keys",
+    "kpageflags",   "loadavg",     "locks",       "misc",        "modules",
+    "pagetypeinfo", "partitions",  "sched_debug", "softirqs",    "stat",
+    "timer_list",   "uptime",      "version",     "vmallocinfo", "vmstat",
     "zoneinfo",
 };
 
-} // namespace
+}  // namespace
 
-std::vector<std::string> BuildProotCommand(const ProotOptions &Options) {
+std::vector<std::string> BuildProotCommand(const ProotOptions& Options) {
   std::vector<std::string> Command = {
-      "proot", "--link2symlink", "--kill-on-exit", "--sysvipc", "-L",
-      "--ashmem-memfd", "-0", "-r", Options.ContainerDir,
-      "-b", "/dev", "-b", "/sys", "-b", "/proc", "-w", "/root",
+      "proot",
+      "--link2symlink",
+      "--kill-on-exit",
+      "--sysvipc",
+      "-L",
+      "--ashmem-memfd",
+      "-0",
+      "-r",
+      Options.ContainerDir,
+      "-b",
+      "/dev",
+      "-b",
+      "/sys",
+      "-b",
+      "/proc",
+      "-w",
+      "/root",
   };
   const std::string ProcDir = EnsureProcFiles();
-  for (const char *File : KProcFiles) {
+  for (const char* File : KProcFiles) {
     Command.push_back("--mount=" + ProcDir + "/" + File + ":/proc/" + File);
   }
   MakeDirs(Paths::Tmp);
   Command.push_back("--mount=" + Paths::Tmp + ":/tmp");
   Command.push_back("--mount=" + Options.ContainerDir + ":/");
 
-  for (const auto &Arg : SplitShellWords(Options.ExtraArgs)) {
+  for (const auto& Arg : SplitShellWords(Options.ExtraArgs)) {
     Command.push_back(Arg);
   }
 
   if (Options.Command.empty()) {
     Command.push_back(GuestRootShell(Options.ContainerDir));
   } else {
-    Command.insert(Command.end(), Options.Command.begin(), Options.Command.end());
+    Command.insert(Command.end(), Options.Command.begin(),
+                   Options.Command.end());
   }
   return Command;
 }
 
-int LaunchProot(const ProotOptions &Options, bool ReplaceProcess) {
+int LaunchProot(const ProotOptions& Options, bool ReplaceProcess) {
   std::vector<std::string> Command = BuildProotCommand(Options);
   // Resolve the proot binary with the host environment before replacing the
   // process environment with the container environment.
@@ -77,15 +93,14 @@ int LaunchProot(const ProotOptions &Options, bool ReplaceProcess) {
       Command[0] = Resolved;
     }
   }
-  std::vector<EnvironmentVariable> Environment =
-      ContainerEnvironment("proot");
+  std::vector<EnvironmentVariable> Environment = ContainerEnvironment("proot");
   std::cout << Ui::KReset << std::flush;
   if (ReplaceProcess) {
     ApplyEnvironment(Environment);
-    std::vector<char *> Raw;
+    std::vector<char*> Raw;
     Raw.reserve(Command.size() + 1);
-    for (auto &Arg : Command) {
-      Raw.push_back(const_cast<char *>(Arg.c_str()));
+    for (auto& Arg : Command) {
+      Raw.push_back(const_cast<char*>(Arg.c_str()));
     }
     Raw.push_back(nullptr);
     unsetenv("LD_PRELOAD");
@@ -98,4 +113,4 @@ int LaunchProot(const ProotOptions &Options, bool ReplaceProcess) {
   return Run(Command, Opts).Status;
 }
 
-} // namespace Daijin
+}  // namespace Daijin
