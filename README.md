@@ -28,10 +28,12 @@ daijin proot -r <dir> [-e "extra args"] [COMMAND...]
 The `proot` backend is used. The package depends on `proot`; run `daijin help` for details.
 
 # Mirror configuration:
-Mirror sources can be configured in `$PREFIX/etc/daijin/config.conf` (or `$HOME/.config/daijin/config.conf`):
-```
-docker_mirror=registry-1.docker.io
-lxc_mirror=images.linuxcontainers.org
+Mirror sources can be configured in `$PREFIX/etc/daijin/config.json` (or `$HOME/.config/daijin/config.json`):
+```json
+{
+  "docker_mirror": "registry-1.docker.io",
+  "lxc_mirror": "images.linuxcontainers.org"
+}
 ```
 Environment variables `DAIJIN_DOCKER_MIRROR` and `DAIJIN_LXC_MIRROR` take precedence over the config file.
 

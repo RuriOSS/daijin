@@ -13,31 +13,27 @@
 // limitations under the License.
 #pragma once
 
-#include <map>
+#include <array>
+#include <cstddef>
+#include <cstdint>
 #include <string>
-#include <vector>
 
 namespace Daijin {
 
-struct JsonValue {
-  enum class Type { Null, Bool, Number, String, Array, Object };
+class Sha256 {
+public:
+  Sha256();
 
-  Type Type = Type::Null;
-  bool Boolean = false;
-  double Number = 0.0;
-  std::string String;
-  std::vector<JsonValue> Array;
-  std::map<std::string, JsonValue> Object;
+  void Update(const void *Data, size_t Size);
+  std::string FinalHex();
 
-  const JsonValue *Get(const std::string &Key) const {
-    if (Type != Type::Object) {
-      return nullptr;
-    }
-    auto It = Object.find(Key);
-    return It == Object.end() ? nullptr : &It->second;
-  }
+private:
+  void Transform(const uint8_t Block[64]);
+
+  std::array<uint32_t, 8> State{};
+  std::array<uint8_t, 64> Buffer{};
+  size_t BufferSize = 0;
+  uint64_t TotalBytes = 0;
 };
-
-bool ParseJson(const std::string &Text, JsonValue &Out);
 
 } // namespace Daijin
