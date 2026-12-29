@@ -75,11 +75,11 @@ PulledRootfs PullRootfs(const PullRequest &Request) {
     do {
       Pulled.Name = Base + std::to_string(Stamp++);
     } while (PathExists(Paths::Rootfs + "/" + Pulled.Name) ||
-             PathExists(Paths::Containers + "/" + Pulled.Name + ".conf"));
+             PathExists(Paths::Containers + "/" + Pulled.Name + ".json"));
   }
   Pulled.ContainerDir = Paths::Rootfs + "/" + Pulled.Name;
   if (PathExists(Pulled.ContainerDir) ||
-      PathExists(Paths::Containers + "/" + Pulled.Name + ".conf")) {
+      PathExists(Paths::Containers + "/" + Pulled.Name + ".json")) {
     throw std::runtime_error("The name has already been taken: " + Pulled.Name);
   }
   MakeDirs(Paths::Rootfs);

@@ -1,6 +1,6 @@
 # C++ standard used by daijin and libdfmt.
-build --cxxopt=-std=c++17
-build --host_cxxopt=-std=c++17
+build --cxxopt=-std=c++20
+build --host_cxxopt=-std=c++20
 
 # Disable gettext lookups in the BCR xz build; libarchive does not need them.
 build --copt=-DTUKLIB_GETTEXT=0

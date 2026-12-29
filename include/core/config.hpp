@@ -32,12 +32,12 @@ struct ContainerConfigUpdate {
   std::optional<std::string> ExtraArgs;
 };
 
-// Parses the shell-like key=value config files written by daijin. Unknown keys
-// are ignored. Throws std::runtime_error when the file cannot be read.
+// Parses a JSON container config file. Unknown keys are ignored.
+// Throws std::runtime_error when the file cannot be read or is not valid JSON.
 void LoadContainerConfig(const std::string &Path, ContainerConfig &Config);
 
-// Updates only the specified keys in a config file, preserving all other
-// lines. Throws std::runtime_error when the file cannot be read or written.
+// Updates only the specified keys in a JSON config file, preserving unknown
+// fields. Throws std::runtime_error when the file cannot be read or written.
 void UpdateContainerConfig(const std::string &Path,
                            const ContainerConfigUpdate &Update);
 
@@ -46,7 +46,7 @@ std::vector<std::string> ListContainerFiles();
 
 std::string ContainerDisplayName(const std::string &FileName);
 
-// Quotes and escapes a value for the shell-like key=value config format.
-std::string QuoteConfigValue(const std::string &Value);
+// Serializes a container config as pretty-printed JSON.
+std::string SerializeContainerConfig(const ContainerConfig &Config);
 
 } // namespace Daijin

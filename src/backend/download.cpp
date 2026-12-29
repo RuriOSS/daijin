@@ -14,14 +14,13 @@
 #include "download.hpp"
 
 #include "system/archive.hpp"
+#include "system/sha256.hpp"
 #include "system/filesystem.hpp"
-#include "system/process.hpp"
 #include "system/strings.hpp"
 #include "system/ui.hpp"
 
 #include <array>
 #include <cerrno>
-#include <csignal>
 #include <cstdlib>
 #include <cstring>
 #include <fcntl.h>
@@ -40,24 +39,6 @@ bool MakePipe(int Fds[2]) {
   }
   ::fcntl(Fds[0], F_SETFD, FD_CLOEXEC);
   ::fcntl(Fds[1], F_SETFD, FD_CLOEXEC);
-  return true;
-}
-
-bool WriteAll(int Fd, const char *Data, size_t Size) {
-  while (Size > 0) {
-    ssize_t Written = ::write(Fd, Data, Size);
-    if (Written < 0) {
-      if (errno == EINTR) {
-        continue;
-      }
-      return false;
-    }
-    if (Written == 0) {
-      return false;
-    }
-    Data += Written;
-    Size -= static_cast<size_t>(Written);
-  }
   return true;
 }
 
@@ -122,36 +103,6 @@ void SpawnCurl(const std::string &Url, const std::string &Token, pid_t *Pid,
   *ReadFd = OutputPipe[0];
 }
 
-void SpawnSha256(pid_t *Pid, int *WriteFd, int *ReadFd) {
-  int InputPipe[2] = {-1, -1};
-  int OutputPipe[2] = {-1, -1};
-  if (!MakePipe(InputPipe) || !MakePipe(OutputPipe)) {
-    if (InputPipe[0] >= 0) {
-      ::close(InputPipe[0]);
-      ::close(InputPipe[1]);
-    }
-    if (OutputPipe[0] >= 0) {
-      ::close(OutputPipe[0]);
-      ::close(OutputPipe[1]);
-    }
-    throw std::runtime_error("failed to create checksum pipe");
-  }
-  std::vector<std::string> Args = {"sha256sum"};
-  try {
-    SpawnProcess(Args, InputPipe[0], OutputPipe[1], Pid);
-  } catch (...) {
-    ::close(InputPipe[0]);
-    ::close(InputPipe[1]);
-    ::close(OutputPipe[0]);
-    ::close(OutputPipe[1]);
-    throw;
-  }
-  ::close(InputPipe[0]);
-  ::close(OutputPipe[1]);
-  *WriteFd = InputPipe[1];
-  *ReadFd = OutputPipe[0];
-}
-
 } // namespace
 
 void DownloadAndExtract(const std::string &Url, const std::string &Token,
@@ -164,22 +115,9 @@ void DownloadAndExtract(const std::string &Url, const std::string &Token,
   int CurlReadFd = -1;
   SpawnCurl(Url, Token, &CurlPid, &CurlReadFd);
 
-  bool WantHash = ExpectedDigest.rfind("sha256:", 0) == 0 &&
-                  CommandExists("sha256sum");
-  pid_t HashPid = -1;
-  int HashWriteFd = -1;
-  int HashReadFd = -1;
-  if (WantHash) {
-    try {
-      SpawnSha256(&HashPid, &HashWriteFd, &HashReadFd);
-    } catch (...) {
-      ::close(CurlReadFd);
-      (void)WaitExitCode(CurlPid);
-      throw;
-    }
-  }
+  const bool WantHash = ExpectedDigest.rfind("sha256:", 0) == 0;
+  Sha256 Hasher;
 
-  auto PreviousPipeHandler = std::signal(SIGPIPE, SIG_IGN);
   Ui::ResetProgress();
 
   bool GotData = false;
@@ -191,9 +129,8 @@ void DownloadAndExtract(const std::string &Url, const std::string &Token,
 
   auto ConsumeChunk = [&](const char *Data, size_t Size) -> bool {
     GotData = true;
-    if (WantHash && !WriteAll(HashWriteFd, Data, Size)) {
-      StreamError = "failed to write checksum stream";
-      return false;
+    if (WantHash) {
+      Hasher.Update(Data, Size);
     }
     Written += static_cast<long long>(Size);
     if (ExpectedSize > 0) {
@@ -248,22 +185,8 @@ void DownloadAndExtract(const std::string &Url, const std::string &Token,
   }
 
   ::close(CurlReadFd);
-  if (WantHash) {
-    ::close(HashWriteFd);
-  }
-  std::signal(SIGPIPE, PreviousPipeHandler);
 
   int CurlStatus = WaitExitCode(CurlPid);
-  std::string HashOutput;
-  if (WantHash) {
-    char HashBuffer[256];
-    ssize_t Count = 0;
-    while ((Count = ::read(HashReadFd, HashBuffer, sizeof(HashBuffer))) > 0) {
-      HashOutput.append(HashBuffer, static_cast<size_t>(Count));
-    }
-    ::close(HashReadFd);
-    (void)WaitExitCode(HashPid);
-  }
 
   if (!GotData || Failed || CurlStatus != 0) {
     Ui::AbortProgress();
@@ -283,11 +206,7 @@ void DownloadAndExtract(const std::string &Url, const std::string &Token,
     throw std::runtime_error("failed to pull or extract " + Url);
   }
   if (WantHash) {
-    std::string Actual = Trim(HashOutput);
-    size_t Space = Actual.find_first_of(" \t");
-    if (Space != std::string::npos) {
-      Actual = Actual.substr(0, Space);
-    }
+    const std::string Actual = Hasher.FinalHex();
     if (ToLower(Actual) != ToLower(ExpectedDigest.substr(7))) {
       Ui::AbortProgress();
       throw std::runtime_error("sha256 mismatch for layer " + ExpectedDigest);

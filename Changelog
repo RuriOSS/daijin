@@ -1,7 +1,7 @@
 Daijin 1.6
 ==========
 
-- C++ implementation of the container manager (no interactive menu).
+- C++20 implementation of the container manager (no interactive menu).
 - Explicit non-interactive commands: install, run, remove, register, list,
   config, clean-rootfs and proot.
 - Embedded fixup script and procfs cache archive extracted in-process.
@@ -13,3 +13,6 @@ Daijin 1.6
 - Bazel-based build system for local Termux builds and Android NDK release
   builds, including direct Bazel .deb package output; third-party libraries
   are resolved from the Bazel Central Registry.
+- JSON handling uses nlohmann/json from the Bazel Central Registry.
+- Mirror configuration uses JSON files (`config.json`).
+- Container configuration files use JSON (`containers/<name>.json`).

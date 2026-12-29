@@ -21,7 +21,6 @@ cc_binary(
         "src/core/guest.cpp",
         "src/core/pull.cpp",
         "src/backend/download.cpp",
-        "src/backend/json.cpp",
         "src/backend/procfs.cpp",
         "src/backend/proot.cpp",
         "src/backend/registry.cpp",
@@ -29,6 +28,7 @@ cc_binary(
         "src/system/environment.cpp",
         "src/system/filesystem.cpp",
         "src/system/process.cpp",
+        "src/system/sha256.cpp",
         "src/system/strings.cpp",
         "src/system/ui.cpp",
     ],
@@ -49,6 +49,7 @@ cc_binary(
     deps = [
         "//libdfmt:dfmt",
         "@libarchive//libarchive:archive",
+        "@nlohmann_json//:json",
     ],
 )
 

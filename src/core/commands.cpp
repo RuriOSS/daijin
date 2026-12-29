@@ -45,7 +45,7 @@ bool ValidBackend(const std::string &Backend) {
 }
 
 std::string ConfigPathFor(const std::string &Name) {
-  return Paths::Containers + "/" + Name + ".conf";
+  return Paths::Containers + "/" + Name + ".json";
 }
 
 void RemoveProotContainer(const std::string &ConfigPath,
@@ -144,9 +144,10 @@ void RegisterContainer(const std::string &Name, const std::string &Path,
     throw std::runtime_error("The name has already been taken: " + Name);
   }
 
-  WriteTextFile(ConfigPath, "backend=" + QuoteConfigValue(Backend) +
-                                "\ncontainer_dir=" +
-                                QuoteConfigValue(ContainerDir) + "\n");
+  ContainerConfig Config;
+  Config.Backend = Backend;
+  Config.ContainerDir = ContainerDir;
+  WriteTextFile(ConfigPath, SerializeContainerConfig(Config));
   ChmodPath(ConfigPath, 0777);
   dfmt::Info() << "Registered container " << Name;
 }
@@ -173,10 +174,7 @@ void ConfigureContainer(const std::string &Name,
   if (!HasUpdate) {
     ContainerConfig Config;
     LoadContainerConfig(ConfigPath, Config);
-    std::cout << "backend=" << QuoteConfigValue(Config.Backend) << "\n";
-    std::cout << "container_dir=" << QuoteConfigValue(Config.ContainerDir)
-              << "\n";
-    std::cout << "extra_args=" << QuoteConfigValue(Config.ExtraArgs) << "\n";
+    std::cout << SerializeContainerConfig(Config);
     return;
   }
 

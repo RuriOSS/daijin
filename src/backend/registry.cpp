@@ -16,7 +16,6 @@
 #include "core/paths.hpp"
 #include "dfmt.hpp"
 #include "download.hpp"
-#include "json.hpp"
 #include "system/filesystem.hpp"
 #include "system/process.hpp"
 #include "system/strings.hpp"
@@ -35,6 +34,7 @@
 #include <fstream>
 #include <iterator>
 #include <map>
+#include <nlohmann/json.hpp>
 #include <set>
 #include <sstream>
 #include <stdexcept>
@@ -47,6 +47,24 @@
 namespace Daijin {
 namespace {
 
+using Json = nlohmann::json;
+
+const Json *GetField(const Json &Value, const char *Key) {
+  if (!Value.is_object()) {
+    return nullptr;
+  }
+  auto It = Value.find(Key);
+  return It == Value.end() ? nullptr : &*It;
+}
+
+bool GetStringField(const Json &Value, const char *Key, std::string &Out) {
+  const Json *Field = GetField(Value, Key);
+  if (Field == nullptr || !Field->is_string()) {
+    return false;
+  }
+  Out = Field->get<std::string>();
+  return true;
+}
 
 std::string UrlEncode(const std::string &Value) {
   static const char *KHex = "0123456789ABCDEF";
@@ -86,42 +104,28 @@ std::string JoinUrl(const std::string &Base, std::string Path) {
   return Base + "/" + Path;
 }
 
-std::string UnquoteConfigValue(std::string Value) {
-  Value = Trim(Value);
-  if (Value.size() >= 2) {
-    char First = Value.front();
-    char Last = Value.back();
-    if ((First == '"' && Last == '"') || (First == '\'' && Last == '\'')) {
-      Value = Value.substr(1, Value.size() - 2);
-    }
-  }
-  return Value;
-}
-
 std::map<std::string, std::string> LoadRegistryConfig() {
   std::map<std::string, std::string> Values;
   const std::string PathsToRead[] = {
       Paths::Config,
-      Paths::Home + "/.config/daijin/config.conf",
+      Paths::Home + "/.config/daijin/config.json",
   };
   for (const auto &ConfigPath : PathsToRead) {
     std::ifstream Input(ConfigPath);
     if (!Input) {
       continue;
     }
-    std::string Line;
-    while (std::getline(Input, Line)) {
-      Line = Trim(Line);
-      if (Line.empty() || Line[0] == '#') {
+    Json Root = Json::parse(Input, nullptr, false);
+    if (Root.is_discarded() || !Root.is_object()) {
+      continue;
+    }
+    for (const char *Key : {"docker_mirror", "lxc_mirror"}) {
+      auto It = Root.find(Key);
+      if (It == Root.end() || !It->is_string()) {
         continue;
       }
-      size_t Equals = Line.find('=');
-      if (Equals == std::string::npos) {
-        continue;
-      }
-      std::string Key = Trim(Line.substr(0, Equals));
-      std::string Value = UnquoteConfigValue(Line.substr(Equals + 1));
-      if ((Key == "docker_mirror" || Key == "lxc_mirror") && !Value.empty()) {
+      std::string Value = Trim(It->get<std::string>());
+      if (!Value.empty()) {
         Values[Key] = Value;
       }
     }
@@ -383,24 +387,25 @@ std::string GetDockerToken(const std::string &Mirror,
   } catch (const std::runtime_error &) {
     return {};
   }
-  JsonValue Root;
-  if (!ParseJson(Response, Root)) {
+  Json Root;
+  try {
+    Root = Json::parse(Response);
+  } catch (const Json::exception &) {
     return {};
   }
-  if (const JsonValue *Token = Root.Get("token");
-      Token != nullptr && Token->Type == JsonValue::Type::String) {
-    return Token->String;
+  std::string TokenValue;
+  if (GetStringField(Root, "token", TokenValue)) {
+    return TokenValue;
   }
-  if (const JsonValue *Token = Root.Get("access_token");
-      Token != nullptr && Token->Type == JsonValue::Type::String) {
-    return Token->String;
+  if (GetStringField(Root, "access_token", TokenValue)) {
+    return TokenValue;
   }
   return {};
 }
 
 void FetchManifest(const std::string &Mirror, const std::string &Image,
                    const std::string &Reference, const std::string &Token,
-                   const std::string &Accept, JsonValue &Manifest) {
+                   const std::string &Accept, Json &Manifest) {
   std::vector<std::string> Headers = {"Accept: " + Accept};
   if (!Token.empty()) {
     Headers.push_back("Authorization: Bearer " + Token);
@@ -409,7 +414,12 @@ void FetchManifest(const std::string &Mirror, const std::string &Image,
       Mirror + "/v2/" + Image + "/manifests/" + Reference;
   std::string Text;
   FetchText(Url, Headers, Text);
-  if (!ParseJson(Text, Manifest)) {
+  try {
+    Manifest = Json::parse(Text);
+  } catch (const Json::exception &) {
+    throw std::runtime_error("invalid manifest JSON from " + Url);
+  }
+  if (!Manifest.is_object()) {
     throw std::runtime_error("invalid manifest JSON from " + Url);
   }
 }
@@ -445,27 +455,26 @@ long long FetchContentLength(const std::string &Url) {
   return Size;
 }
 
-const JsonValue *SelectManifestForArch(const JsonValue &Index,
-                                       const std::string &Arch) {
-  const JsonValue *Manifests = Index.Get("manifests");
-  if (Manifests == nullptr || Manifests->Type != JsonValue::Type::Array) {
+const Json *SelectManifestForArch(const Json &Index,
+                                  const std::string &Arch) {
+  const Json *Manifests = GetField(Index, "manifests");
+  if (Manifests == nullptr || !Manifests->is_array()) {
     return nullptr;
   }
   auto It = std::find_if(
-      Manifests->Array.begin(), Manifests->Array.end(),
-      [&Arch](const JsonValue &Entry) {
-        const JsonValue *Platform = Entry.Get("platform");
-        if (Platform == nullptr) {
+      Manifests->begin(), Manifests->end(),
+      [&Arch](const Json &Entry) {
+        const Json *Platform = GetField(Entry, "platform");
+        if (Platform == nullptr || !Platform->is_object()) {
           return false;
         }
-        const JsonValue *Os = Platform->Get("os");
-        const JsonValue *Architecture = Platform->Get("architecture");
-        return Os != nullptr && Os->Type == JsonValue::Type::String &&
-               Os->String == "linux" && Architecture != nullptr &&
-               Architecture->Type == JsonValue::Type::String &&
-               Architecture->String == Arch;
+        std::string Os;
+        std::string Architecture;
+        return GetStringField(*Platform, "os", Os) && Os == "linux" &&
+               GetStringField(*Platform, "architecture", Architecture) &&
+               Architecture == Arch;
       });
-  return It == Manifests->Array.end() ? nullptr : &*It;
+  return It == Manifests->end() ? nullptr : &*It;
 }
 
 } // namespace
@@ -488,55 +497,52 @@ void PullDockerImage(const std::string &Image, const std::string &Tag,
       "application/vnd.oci.image.manifest.v1+json";
 
   std::string Token = GetDockerToken(Mirror, NormalizedImage);
-  JsonValue Manifest;
+  Json Manifest;
   FetchManifest(Mirror, NormalizedImage, Tag, Token, AcceptIndex, Manifest);
 
-  if (Manifest.Get("layers") == nullptr) {
-    const JsonValue *Selected = SelectManifestForArch(Manifest, Arch);
+  if (GetField(Manifest, "layers") == nullptr) {
+    const Json *Selected = SelectManifestForArch(Manifest, Arch);
     if (Selected == nullptr) {
       throw std::runtime_error("no manifest found for architecture " + Arch);
     }
-    const JsonValue *Digest = Selected->Get("digest");
-    if (Digest == nullptr || Digest->Type != JsonValue::Type::String ||
-        Digest->String.empty()) {
+    std::string Digest;
+    if (!GetStringField(*Selected, "digest", Digest) || Digest.empty()) {
       throw std::runtime_error("manifest entry has no digest");
     }
-    FetchManifest(Mirror, NormalizedImage, Digest->String, Token,
+    FetchManifest(Mirror, NormalizedImage, Digest, Token,
                   AcceptManifest, Manifest);
   }
 
-  const JsonValue *Layers = Manifest.Get("layers");
-  if (Layers == nullptr || Layers->Type != JsonValue::Type::Array) {
+  const Json *Layers = GetField(Manifest, "layers");
+  if (Layers == nullptr || !Layers->is_array()) {
     throw std::runtime_error("image manifest contains no layers");
   }
 
   MakeDirs(ContainerDir);
-  for (size_t I = 0; I < Layers->Array.size(); ++I) {
-    const JsonValue &Layer = Layers->Array[I];
-    const JsonValue *Digest = Layer.Get("digest");
-    if (Digest == nullptr || Digest->Type != JsonValue::Type::String ||
-        Digest->String.empty()) {
+  size_t Index = 0;
+  for (const Json &Layer : *Layers) {
+    std::string Digest;
+    if (!GetStringField(Layer, "digest", Digest) || Digest.empty()) {
       throw std::runtime_error("layer has no digest");
     }
     long long ExpectedSize = -1;
-    if (const JsonValue *Size = Layer.Get("size");
-        Size != nullptr && Size->Type == JsonValue::Type::Number &&
-        Size->Number > 0) {
-      ExpectedSize = static_cast<long long>(Size->Number);
+    if (const Json *Size = GetField(Layer, "size");
+        Size != nullptr && Size->is_number() &&
+        Size->get<double>() > 0) {
+      ExpectedSize = static_cast<long long>(Size->get<double>());
     }
-    std::string ShortDigest = Digest->String;
+    std::string ShortDigest = Digest;
     if (ShortDigest.rfind("sha256:", 0) == 0) {
       ShortDigest = ShortDigest.substr(7, 16);
     } else if (ShortDigest.size() > 16) {
       ShortDigest = ShortDigest.substr(0, 16);
     }
     if (isatty(STDOUT_FILENO)) {
-      dfmt::Info() << "Pulling " << ShortDigest << " as layer-" << I;
+      dfmt::Info() << "Pulling " << ShortDigest << " as layer-" << Index;
     }
-    std::string Url = Mirror + "/v2/" + NormalizedImage + "/blobs/" +
-                      Digest->String;
-    DownloadAndExtract(Url, Token, ContainerDir, ExpectedSize,
-                       Digest->String, true);
+    std::string Url = Mirror + "/v2/" + NormalizedImage + "/blobs/" + Digest;
+    DownloadAndExtract(Url, Token, ContainerDir, ExpectedSize, Digest, true);
+    ++Index;
   }
 }
 

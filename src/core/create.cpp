@@ -43,9 +43,11 @@ void SetupProotContainer(const PulledRootfs &Pulled) {
                              std::to_string(Status));
   }
 
-  WriteTextFile(Paths::Containers + "/" + Pulled.Name + ".conf",
-                "backend=\"proot\"\ncontainer_dir=" +
-                    QuoteConfigValue(Pulled.ContainerDir) + "\n");
+  ContainerConfig Config;
+  Config.Backend = "proot";
+  Config.ContainerDir = Pulled.ContainerDir;
+  WriteTextFile(Paths::Containers + "/" + Pulled.Name + ".json",
+                SerializeContainerConfig(Config));
 }
 
 } // namespace
@@ -65,7 +67,7 @@ void CreateContainer(const CreateRequest &Request) {
     std::error_code Ec;
     std::filesystem::remove_all(Pulled.ContainerDir, Ec);
     Ec.clear();
-    std::filesystem::remove(Paths::Containers + "/" + Pulled.Name + ".conf",
+    std::filesystem::remove(Paths::Containers + "/" + Pulled.Name + ".json",
                             Ec);
     throw;
   }

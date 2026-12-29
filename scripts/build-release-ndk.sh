@@ -121,7 +121,7 @@ bazel build //:daijin-deb \
   --repo_env=BAZEL_TARGET_LIBC=bionic \
   --repo_env=BAZEL_TARGET_SYSTEM=android \
   --repo_env=BAZEL_LINKLIBS=-lm \
-  --repo_env=BAZEL_CXXOPTS=-std=c++17
+  --repo_env=BAZEL_CXXOPTS=-std=c++20
 
 mkdir -p "$ROOT_DIR/dist"
 cp "$WORK_DIR/bazel-bin/daijin.deb" "$ROOT_DIR/dist/daijin-${TERMUX_ARCH}.deb"

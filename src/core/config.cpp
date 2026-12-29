@@ -13,150 +13,82 @@
 // limitations under the License.
 #include "core/config.hpp"
 
-#include "system/strings.hpp"
 #include "core/paths.hpp"
 
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
+#include <nlohmann/json.hpp>
 #include <stdexcept>
 
 namespace Daijin {
 namespace {
 
-std::string Unquote(std::string Value) {
-  Value = Trim(Value);
-  if (Value.size() >= 2) {
-    char First = Value.front();
-    char Last = Value.back();
-    if ((First == '"' && Last == '"') || (First == '\'' && Last == '\'')) {
-      Value = Value.substr(1, Value.size() - 2);
-    }
+using Json = nlohmann::json;
+
+Json ReadConfigObject(const std::string &Path, const char *Action) {
+  std::ifstream In(Path);
+  if (!In) {
+    throw std::runtime_error(std::string("Failed to ") + Action +
+                             " config: " + Path);
   }
-  std::string Out;
-  Out.reserve(Value.size());
-  for (size_t I = 0; I < Value.size(); ++I) {
-    if (Value[I] == '\\' && I + 1 < Value.size()) {
-      Out.push_back(Value[++I]);
-    } else {
-      Out.push_back(Value[I]);
-    }
+  Json Root;
+  try {
+    Root = Json::parse(In);
+  } catch (const Json::exception &) {
+    throw std::runtime_error(std::string("Failed to ") + Action +
+                             " config: " + Path);
   }
-  return Out;
+  if (!Root.is_object()) {
+    throw std::runtime_error(std::string("Failed to ") + Action +
+                             " config: " + Path);
+  }
+  return Root;
 }
 
-std::string ConfigLine(const std::string &Key, const std::string &Value) {
-  return Key + "=" + QuoteConfigValue(Value);
+std::string ReadStringField(const Json &Root, const char *Key) {
+  auto It = Root.find(Key);
+  if (It == Root.end() || !It->is_string()) {
+    return {};
+  }
+  return It->get<std::string>();
 }
 
 } // namespace
 
-std::string QuoteConfigValue(const std::string &Value) {
-  std::string Out = "\"";
-  for (char Ch : Value) {
-    if (Ch == '\\' || Ch == '"') {
-      Out.push_back('\\');
-    }
-    Out.push_back(Ch);
-  }
-  Out.push_back('"');
-  return Out;
+std::string SerializeContainerConfig(const ContainerConfig &Config) {
+  Json Root;
+  Root["backend"] = Config.Backend;
+  Root["container_dir"] = Config.ContainerDir;
+  Root["extra_args"] = Config.ExtraArgs;
+  return Root.dump(2) + "\n";
 }
 
 void LoadContainerConfig(const std::string &Path, ContainerConfig &Config) {
-  std::ifstream In(Path);
-  if (!In) {
-    throw std::runtime_error("Failed to read config: " + Path);
-  }
-  std::string Line;
-  while (std::getline(In, Line)) {
-    Line = Trim(Line);
-    if (Line.empty() || Line[0] == '#') {
-      continue;
-    }
-    size_t Eq = Line.find('=');
-    if (Eq == std::string::npos) {
-      continue;
-    }
-    std::string Key = Trim(Line.substr(0, Eq));
-    std::string Value = Unquote(Line.substr(Eq + 1));
-    if (Key == "backend") {
-      Config.Backend = Value;
-    } else if (Key == "container_dir") {
-      Config.ContainerDir = Value;
-    } else if (Key == "extra_args") {
-      Config.ExtraArgs = Value;
-    }
-  }
+  Json Root = ReadConfigObject(Path, "read");
+  Config.Backend = ReadStringField(Root, "backend");
+  Config.ContainerDir = ReadStringField(Root, "container_dir");
+  Config.ExtraArgs = ReadStringField(Root, "extra_args");
 }
 
 void UpdateContainerConfig(const std::string &Path,
                            const ContainerConfigUpdate &Update) {
-  std::ifstream In(Path);
-  if (!In) {
-    throw std::runtime_error("Failed to update config: " + Path);
+  Json Root = ReadConfigObject(Path, "update");
+  if (Update.Backend.has_value()) {
+    Root["backend"] = *Update.Backend;
   }
-
-  std::vector<std::string> Lines;
-  std::string Line;
-  while (std::getline(In, Line)) {
-    Lines.push_back(Line);
+  if (Update.ContainerDir.has_value()) {
+    Root["container_dir"] = *Update.ContainerDir;
   }
-
-  bool UpdatedBackend = !Update.Backend.has_value();
-  bool UpdatedContainerDir = !Update.ContainerDir.has_value();
-  bool UpdatedExtraArgs = !Update.ExtraArgs.has_value();
-
-  std::vector<std::string> Out;
-  for (const auto &RawLine : Lines) {
-    std::string Trimmed = Trim(RawLine);
-    if (Trimmed.empty() || Trimmed[0] == '#') {
-      Out.push_back(RawLine);
-      continue;
-    }
-    size_t Eq = Trimmed.find('=');
-    if (Eq == std::string::npos) {
-      Out.push_back(RawLine);
-      continue;
-    }
-    std::string Key = Trim(Trimmed.substr(0, Eq));
-    if (Key == "backend" && Update.Backend.has_value()) {
-      if (!UpdatedBackend) {
-        Out.push_back(ConfigLine("backend", *Update.Backend));
-      }
-      UpdatedBackend = true;
-    } else if (Key == "container_dir" && Update.ContainerDir.has_value()) {
-      if (!UpdatedContainerDir) {
-        Out.push_back(ConfigLine("container_dir", *Update.ContainerDir));
-      }
-      UpdatedContainerDir = true;
-    } else if (Key == "extra_args" && Update.ExtraArgs.has_value()) {
-      if (!UpdatedExtraArgs) {
-        Out.push_back(ConfigLine("extra_args", *Update.ExtraArgs));
-      }
-      UpdatedExtraArgs = true;
-    } else {
-      Out.push_back(RawLine);
-    }
-  }
-
-  if (!UpdatedBackend) {
-    Out.push_back(ConfigLine("backend", *Update.Backend));
-  }
-  if (!UpdatedContainerDir) {
-    Out.push_back(ConfigLine("container_dir", *Update.ContainerDir));
-  }
-  if (!UpdatedExtraArgs) {
-    Out.push_back(ConfigLine("extra_args", *Update.ExtraArgs));
+  if (Update.ExtraArgs.has_value()) {
+    Root["extra_args"] = *Update.ExtraArgs;
   }
 
   std::ofstream File(Path, std::ios::binary | std::ios::trunc);
   if (!File) {
     throw std::runtime_error("Failed to update config: " + Path);
   }
-  for (const auto &OutLine : Out) {
-    File << OutLine << "\n";
-  }
+  File << Root.dump(2) << "\n";
   if (!File) {
     throw std::runtime_error("Failed to update config: " + Path);
   }
@@ -169,19 +101,25 @@ std::vector<std::string> ListContainerFiles() {
   if (Ec) {
     return Files;
   }
+  const std::string Suffix = ".json";
   for (const auto &Entry : It) {
     std::error_code EntryEc;
     if (Entry.is_directory(EntryEc)) {
       continue;
     }
-    Files.push_back(Entry.path().filename().string());
+    std::string Name = Entry.path().filename().string();
+    if (Name.size() <= Suffix.size() ||
+        Name.compare(Name.size() - Suffix.size(), Suffix.size(), Suffix) != 0) {
+      continue;
+    }
+    Files.push_back(std::move(Name));
   }
   std::sort(Files.begin(), Files.end());
   return Files;
 }
 
 std::string ContainerDisplayName(const std::string &FileName) {
-  const std::string Suffix = ".conf";
+  const std::string Suffix = ".json";
   if (FileName.size() > Suffix.size() &&
       FileName.compare(FileName.size() - Suffix.size(), Suffix.size(), Suffix) ==
           0) {
