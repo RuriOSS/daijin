@@ -20,7 +20,6 @@ build:
 # Build the Termux .deb package with Bazel.
 deb:
 	bazel build //:daijin-deb --compilation_mode=opt --linkopt=-s
-# Format script.
+# Format source files.
 format:
-	shfmt -i 2 -w share/*.sh
-	shfmt -i 2 -w *.sh
+	bazel run //:format

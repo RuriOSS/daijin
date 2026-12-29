@@ -14,8 +14,10 @@ The binary is built from `src/` with Bazel. Headers are colocated with their imp
 ```
 bazel build //:daijin --compilation_mode=opt
 bazel build //:daijin-deb --compilation_mode=opt
+bazel run //:format
 ```
 The second target produces the Termux package at `bazel-bin/daijin.deb`.
+The `format` target formats C++ and shell sources and requires `clang-format` and `shfmt`.
 Third-party libraries (zlib, zstd, xz/lzma and libarchive) are resolved from the Bazel Central Registry (BCR).
 `share/fixup.sh` remains a shell script because it runs inside the container; it is embedded into the binary at build time and executed during container setup.
 The old `proot_start.sh` is replaced by `daijin proot`. All operations are explicit non-interactive commands (see the usage section in `README.md` or run `daijin help`); there is no interactive menu.

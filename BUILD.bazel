@@ -4,6 +4,11 @@ load("@platforms//host:constraints.bzl", "HOST_CONSTRAINTS")
 
 package(default_visibility = ["//visibility:public"])
 
+alias(
+    name = "format",
+    actual = "//tools:format",
+)
+
 cc_binary(
     name = "daijin",
     srcs = glob(["src/**/*.hpp"]) + [
