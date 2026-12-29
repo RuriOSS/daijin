@@ -14,12 +14,12 @@
 #include "backend/proot.hpp"
 
 #include "backend/procfs.hpp"
-#include "core/guest.hpp"
+#include "backend/guest.hpp"
 #include "system/filesystem.hpp"
 #include "system/process.hpp"
 #include "system/strings.hpp"
 #include "system/ui.hpp"
-#include "core/paths.hpp"
+#include "config/paths.hpp"
 
 #include <cstdio>
 #include <cstdlib>

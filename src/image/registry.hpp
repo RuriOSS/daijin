@@ -11,34 +11,20 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
-#include "cli/command_line.hpp"
+#pragma once
 
-#include "cli/help.hpp"
-#include "dfmt.hpp"
-
-#include <stdexcept>
 #include <string>
-#include <string_view>
 
 namespace Daijin {
 
-int long_opt(int Argc, char **Argv) {
-  if (Argc < 2) {
-    return -1;
-  }
-  const std::string_view Option = Argv[1];
-  if (!Option.starts_with("--")) {
-    return -1;
-  }
-  if (Option == "--help") {
-    PrintHelp();
-    return 0;
-  }
-  if (Option == "--version") {
-    dfmt::Info() << "Daijin v" DAIJIN_VERSION;
-    return 0;
-  }
-  throw std::runtime_error("Unknown option: " + std::string(Option));
-}
+// Downloads and extracts a Docker image into ContainerDir.
+// Throws std::runtime_error on failure.
+void PullDockerImage(const std::string &Image, const std::string &Tag,
+                     const std::string &ContainerDir);
+
+// Downloads and extracts an LXC rootfs image into ContainerDir.
+// Throws std::runtime_error on failure.
+void PullLxcImage(const std::string &Distro, const std::string &Version,
+                  const std::string &ContainerDir);
 
 } // namespace Daijin

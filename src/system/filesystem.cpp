@@ -13,9 +13,6 @@
 // limitations under the License.
 #include "system/filesystem.hpp"
 
-#include "system/process.hpp"
-
-#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <stdexcept>
@@ -46,9 +43,7 @@ void WriteTextFile(const std::string &Path, const std::string &Content) {
 }
 
 void ChmodPath(const std::string &Path, mode_t Mode) {
-  char Buffer[16];
-  std::snprintf(Buffer, sizeof(Buffer), "%o", static_cast<unsigned int>(Mode));
-  (void)Run({"chmod", Buffer, Path});
+  (void)::chmod(Path.c_str(), Mode);
 }
 
 bool PathExists(const std::string &Path) {

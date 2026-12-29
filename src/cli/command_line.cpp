@@ -13,17 +13,18 @@
 // limitations under the License.
 #include "cli/command_line.hpp"
 
+#include "cli/arguments.hpp"
+#include "cli/help.hpp"
 #include "system/filesystem.hpp"
 #include "system/strings.hpp"
-#include "core/commands.hpp"
-#include "core/config.hpp"
-#include "backend/registry.hpp"
-#include "core/create.hpp"
+#include "container/commands.hpp"
+#include "config/config.hpp"
+#include "image/mirror.hpp"
+#include "container/create.hpp"
 #include "dfmt.hpp"
-#include "cli/help.hpp"
-#include "core/paths.hpp"
+#include "config/paths.hpp"
 #include "backend/proot.hpp"
-#include "core/pull.hpp"
+#include "image/pull.hpp"
 
 #include <algorithm>
 #include <iostream>
@@ -43,6 +44,36 @@ using Handler = int (*)(const std::vector<std::string> &);
 std::string Trimmed(const ParsedArguments &Parsed, std::string_view Name,
                     const std::string &Default = "") {
   return Trim(Parsed.Get(Name, Default));
+}
+
+void PrintVersion() { dfmt::Info() << "Daijin v" DAIJIN_VERSION; }
+
+int HandleTopLevelOption(std::string_view Arg) {
+  if (Arg == "help" || Arg == "-h" || Arg == "--help") {
+    PrintHelp();
+    return 0;
+  }
+  if (Arg == "version" || Arg == "-v" || Arg == "--version") {
+    PrintVersion();
+    return 0;
+  }
+  if (Arg.starts_with("--")) {
+    throw std::runtime_error("Unknown option: " + std::string(Arg));
+  }
+  if (Arg.size() > 1 && Arg.front() == '-') {
+    for (size_t I = 1; I < Arg.size(); ++I) {
+      if (Arg[I] == 'h') {
+        PrintHelp();
+        return 0;
+      }
+      if (Arg[I] == 'v') {
+        PrintVersion();
+        return 0;
+      }
+      throw std::runtime_error("Unknown option: -" + std::string(1, Arg[I]));
+    }
+  }
+  return -1;
 }
 
 int HandleInstall(const std::vector<std::string> &Rest) {
@@ -299,15 +330,6 @@ int RunCli(int Argc, char **Argv) {
     throw std::runtime_error("Do not run daijin as root");
   }
 
-  if (Argc > 1) {
-    const std::string_view First = Argv[1];
-    const int OptionResult =
-        First.starts_with("--") ? long_opt(Argc, Argv) : short_opt(Argc, Argv);
-    if (OptionResult >= 0) {
-      return OptionResult;
-    }
-  }
-
   std::vector<std::string> Args;
   Args.reserve(static_cast<size_t>(Argc > 0 ? Argc - 1 : 0));
   for (int I = 1; I < Argc; ++I) {
@@ -320,13 +342,9 @@ int RunCli(int Argc, char **Argv) {
   }
 
   const std::string &Command = Args[0];
-  if (Command == "help" || Command == "-h" || Command == "--help") {
-    PrintHelp();
-    return 0;
-  }
-  if (Command == "version" || Command == "-v" || Command == "--version") {
-    dfmt::Info() << "Daijin v" DAIJIN_VERSION;
-    return 0;
+  const int OptionResult = HandleTopLevelOption(Command);
+  if (OptionResult >= 0) {
+    return OptionResult;
   }
 
   const CommandSpec *Spec = FindCommand(Command);

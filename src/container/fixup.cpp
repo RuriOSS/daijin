@@ -11,11 +11,11 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
-#include "core/fixup.hpp"
+#include "container/fixup.hpp"
 
 #include "system/filesystem.hpp"
 #include "system/incbin.hpp"
-#include "core/paths.hpp"
+#include "config/paths.hpp"
 
 #ifndef DAIJIN_FIXUP_SCRIPT
 #error "DAIJIN_FIXUP_SCRIPT must be defined"

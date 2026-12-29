@@ -11,14 +11,14 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
-#include "core/create.hpp"
+#include "container/create.hpp"
 
 #include "system/filesystem.hpp"
-#include "core/config.hpp"
-#include "core/fixup.hpp"
-#include "core/paths.hpp"
+#include "config/config.hpp"
+#include "container/fixup.hpp"
+#include "config/paths.hpp"
 #include "backend/proot.hpp"
-#include "core/pull.hpp"
+#include "image/pull.hpp"
 
 #include <filesystem>
 #include <stdexcept>

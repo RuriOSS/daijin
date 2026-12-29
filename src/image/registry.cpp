@@ -11,12 +11,11 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
-#include "backend/registry.hpp"
+#include "image/registry.hpp"
 
-#include "core/config.hpp"
-#include "core/paths.hpp"
 #include "dfmt.hpp"
-#include "download.hpp"
+#include "image/download.hpp"
+#include "image/mirror.hpp"
 #include "system/filesystem.hpp"
 #include "system/process.hpp"
 #include "system/strings.hpp"
@@ -24,24 +23,14 @@
 #include <algorithm>
 #include <cctype>
 #include <cerrno>
-#include <csignal>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
-#include <cstring>
-#include <ctime>
-#include <fcntl.h>
-#include <filesystem>
-#include <fstream>
-#include <iterator>
-#include <map>
 #include <nlohmann/json.hpp>
 #include <set>
 #include <sstream>
 #include <stdexcept>
 #include <string>
-#include <sys/ioctl.h>
-#include <sys/wait.h>
 #include <unistd.h>
 #include <vector>
 
@@ -82,19 +71,6 @@ std::string UrlEncode(const std::string &Value) {
   return Out;
 }
 
-std::string BaseUrl(std::string Mirror) {
-  Mirror = Trim(Mirror);
-  size_t End = Mirror.find_last_not_of('/');
-  if (End == std::string::npos) {
-    return {};
-  }
-  Mirror.erase(End + 1);
-  if (Mirror.find("://") != std::string::npos) {
-    return Mirror;
-  }
-  return "https://" + Mirror;
-}
-
 std::string JoinUrl(const std::string &Base, std::string Path) {
   if (Path.empty()) {
     return Base;
@@ -103,99 +79,6 @@ std::string JoinUrl(const std::string &Base, std::string Path) {
     return Base + Path;
   }
   return Base + "/" + Path;
-}
-
-bool IsChinaTimeZoneName(const std::string &Zone) {
-  static const char *KChinaZones[] = {
-      "Asia/Shanghai", "Asia/Chongqing", "Asia/Harbin", "Asia/Urumqi",
-      "Asia/Kashgar",  "Asia/Hong_Kong", "Asia/Macau",   "PRC",
-      "CST-8",
-  };
-  return std::find(std::begin(KChinaZones), std::end(KChinaZones), Zone) !=
-         std::end(KChinaZones);
-}
-
-std::string NormalizeTimeZone(std::string Zone) {
-  Zone = Trim(Zone);
-  if (!Zone.empty() && Zone.front() == ':') {
-    Zone.erase(Zone.begin());
-  }
-  return Zone;
-}
-
-bool IsMainlandChinaRegion() {
-  const char *TzEnv = std::getenv("TZ");
-  if (TzEnv != nullptr && *TzEnv != '\0') {
-    if (IsChinaTimeZoneName(NormalizeTimeZone(TzEnv))) {
-      return true;
-    }
-  } else {
-    std::ifstream ZoneFile("/etc/timezone");
-    std::string Zone;
-    if (ZoneFile && std::getline(ZoneFile, Zone)) {
-      if (IsChinaTimeZoneName(NormalizeTimeZone(Zone))) {
-        return true;
-      }
-    }
-    char Target[4096];
-    ssize_t Length = ::readlink("/etc/localtime", Target, sizeof(Target) - 1);
-    if (Length > 0) {
-      Target[Length] = '\0';
-      std::string ZonePath(Target);
-      if (IsChinaTimeZoneName(NormalizeTimeZone(ZonePath)) ||
-          ZonePath.find("/Asia/Shanghai") != std::string::npos ||
-          ZonePath.find("/Asia/Chongqing") != std::string::npos ||
-          ZonePath.find("/Asia/Harbin") != std::string::npos ||
-          ZonePath.find("/Asia/Urumqi") != std::string::npos ||
-          ZonePath.find("/Asia/Kashgar") != std::string::npos ||
-          ZonePath.find("/PRC") != std::string::npos) {
-        return true;
-      }
-    }
-  }
-
-  std::time_t Now = std::time(nullptr);
-  struct tm Local {};
-  if (::localtime_r(&Now, &Local) != nullptr) {
-    char Offset[16];
-    if (std::strftime(Offset, sizeof(Offset), "%z", &Local) > 0 &&
-        std::strcmp(Offset, "+0800") == 0) {
-      return true;
-    }
-  }
-  return false;
-}
-
-std::string DockerMirror() {
-  const char *Env = std::getenv("DAIJIN_DOCKER_MIRROR");
-  if (Env != nullptr && *Env != '\0') {
-    return BaseUrl(Env);
-  }
-  auto Config = LoadMirrorConfig();
-  auto Configured = Config.find("docker_mirror");
-  if (Configured != Config.end()) {
-    return BaseUrl(Configured->second);
-  }
-  if (IsMainlandChinaRegion()) {
-    return BaseUrl("docker.mirrors.tuna.tsinghua.edu.cn");
-  }
-  return "https://registry-1.docker.io";
-}
-
-std::string LxcMirror() {
-  const char *Env = std::getenv("DAIJIN_LXC_MIRROR");
-  if (Env != nullptr && *Env != '\0') {
-    return BaseUrl(Env);
-  }
-  auto Config = LoadMirrorConfig();
-  auto Configured = Config.find("lxc_mirror");
-  if (Configured != Config.end()) {
-    return BaseUrl(Configured->second);
-  }
-  if (IsMainlandChinaRegion()) {
-    return BaseUrl("mirrors.tuna.tsinghua.edu.cn/lxc-images");
-  }
-  return "https://images.linuxcontainers.org";
 }
 
 std::string DockerArchitecture() {
@@ -451,9 +334,6 @@ const Json *SelectManifestForArch(const Json &Index,
 
 } // namespace
 
-std::string ResolveDockerMirror() { return DockerMirror(); }
-std::string ResolveLxcMirror() { return LxcMirror(); }
-
 void PullDockerImage(const std::string &Image, const std::string &Tag,
                      const std::string &ContainerDir) {
   if (!CommandExists("curl")) {
@@ -461,7 +341,7 @@ void PullDockerImage(const std::string &Image, const std::string &Tag,
   }
   const std::string NormalizedImage = AddLibraryPrefix(Image);
   const std::string Arch = DockerArchitecture();
-  const std::string Mirror = DockerMirror();
+  const std::string Mirror = ResolveDockerMirror();
   const std::string AcceptIndex =
       "application/vnd.docker.distribution.manifest.list.v2+json, "
       "application/vnd.oci.image.index.v1+json, "
@@ -526,7 +406,7 @@ void PullLxcImage(const std::string &Distro, const std::string &Version,
   if (!CommandExists("curl")) {
     throw std::runtime_error("curl is required to pull LXC images");
   }
-  const std::string Mirror = LxcMirror();
+  const std::string Mirror = ResolveLxcMirror();
   const std::string Arch = LxcArchitecture();
   const std::string OfficialMirror = "https://images.linuxcontainers.org";
   auto FetchIndex = [](const std::string &Base) {

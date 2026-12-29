@@ -10,7 +10,7 @@ ruri is more secure than chroot/unshare command.
 ruri is more powerful than chroot/unshare command.       
 ## C++ implementation:
 Daijin's shell orchestration is implemented in C++.
-The binary is built from `src/` (sources) and `include/` (headers) with Bazel:
+The binary is built from `src/` with Bazel. Headers are colocated with their implementations and the source tree is organized by responsibility: `cli/` (argument parsing and commands), `container/` (container lifecycle and setup), `config/` (paths and persisted configuration), `image/` (rootfs pulling, registry access, downloads and mirrors), `backend/` (proot runtime and procfs fixtures), and `system/` (OS and utility helpers).
 ```
 bazel build //:daijin --compilation_mode=opt
 bazel build //:daijin-deb --compilation_mode=opt

@@ -13,7 +13,7 @@
 // limitations under the License.
 #include "backend/procfs.hpp"
 
-#include "core/paths.hpp"
+#include "config/paths.hpp"
 #include "system/archive.hpp"
 #include "system/filesystem.hpp"
 #include "system/incbin.hpp"

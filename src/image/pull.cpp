@@ -11,11 +11,11 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
-#include "core/pull.hpp"
+#include "image/pull.hpp"
 
 #include "system/filesystem.hpp"
-#include "core/paths.hpp"
-#include "backend/registry.hpp"
+#include "config/paths.hpp"
+#include "image/registry.hpp"
 
 #include <algorithm>
 #include <ctime>
