@@ -299,6 +299,15 @@ int RunCli(int Argc, char **Argv) {
     throw std::runtime_error("Do not run daijin as root");
   }
 
+  if (Argc > 1) {
+    const std::string_view First = Argv[1];
+    const int OptionResult =
+        First.starts_with("--") ? long_opt(Argc, Argv) : short_opt(Argc, Argv);
+    if (OptionResult >= 0) {
+      return OptionResult;
+    }
+  }
+
   std::vector<std::string> Args;
   Args.reserve(static_cast<size_t>(Argc > 0 ? Argc - 1 : 0));
   for (int I = 1; I < Argc; ++I) {

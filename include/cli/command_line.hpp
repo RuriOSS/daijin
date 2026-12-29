@@ -18,5 +18,7 @@
 namespace Daijin {
 
 int RunCli(int Argc, char **Argv);
+int long_opt(int Argc, char **Argv);
+int short_opt(int Argc, char **Argv);
 
 } // namespace Daijin
