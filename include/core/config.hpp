@@ -13,6 +13,7 @@
 // limitations under the License.
 #pragma once
 
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -48,5 +49,15 @@ std::string ContainerDisplayName(const std::string &FileName);
 
 // Serializes a container config as pretty-printed JSON.
 std::string SerializeContainerConfig(const ContainerConfig &Config);
+
+// Loads effective mirror overrides from the global and user JSON configs.
+std::map<std::string, std::string> LoadMirrorConfig();
+
+// Updates docker_mirror / lxc_mirror in a mirror JSON config file. When a
+// config file does not exist it is created; unknown fields are preserved.
+void UpdateMirrorConfig(const std::string &Path,
+                        const std::optional<std::string> &DockerMirror,
+                        const std::optional<std::string> &LxcMirror,
+                        bool UnsetDocker = false, bool UnsetLxc = false);
 
 } // namespace Daijin

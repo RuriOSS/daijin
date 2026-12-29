@@ -38,5 +38,6 @@ inline const std::string Rootfs = Var;
 inline const std::string Tmp = Prefix + "/tmp";
 inline const std::string Etc = Prefix + "/etc/daijin";
 inline const std::string Config = Etc + "/config.json";
+inline const std::string UserConfig = Home + "/.config/daijin/config.json";
 
 } // namespace Daijin::Paths

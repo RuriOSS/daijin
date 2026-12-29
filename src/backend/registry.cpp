@@ -13,6 +13,7 @@
 // limitations under the License.
 #include "backend/registry.hpp"
 
+#include "core/config.hpp"
 #include "core/paths.hpp"
 #include "dfmt.hpp"
 #include "download.hpp"
@@ -104,35 +105,6 @@ std::string JoinUrl(const std::string &Base, std::string Path) {
   return Base + "/" + Path;
 }
 
-std::map<std::string, std::string> LoadRegistryConfig() {
-  std::map<std::string, std::string> Values;
-  const std::string PathsToRead[] = {
-      Paths::Config,
-      Paths::Home + "/.config/daijin/config.json",
-  };
-  for (const auto &ConfigPath : PathsToRead) {
-    std::ifstream Input(ConfigPath);
-    if (!Input) {
-      continue;
-    }
-    Json Root = Json::parse(Input, nullptr, false);
-    if (Root.is_discarded() || !Root.is_object()) {
-      continue;
-    }
-    for (const char *Key : {"docker_mirror", "lxc_mirror"}) {
-      auto It = Root.find(Key);
-      if (It == Root.end() || !It->is_string()) {
-        continue;
-      }
-      std::string Value = Trim(It->get<std::string>());
-      if (!Value.empty()) {
-        Values[Key] = Value;
-      }
-    }
-  }
-  return Values;
-}
-
 bool IsChinaTimeZoneName(const std::string &Zone) {
   static const char *KChinaZones[] = {
       "Asia/Shanghai", "Asia/Chongqing", "Asia/Harbin", "Asia/Urumqi",
@@ -199,7 +171,7 @@ std::string DockerMirror() {
   if (Env != nullptr && *Env != '\0') {
     return BaseUrl(Env);
   }
-  auto Config = LoadRegistryConfig();
+  auto Config = LoadMirrorConfig();
   auto Configured = Config.find("docker_mirror");
   if (Configured != Config.end()) {
     return BaseUrl(Configured->second);
@@ -215,7 +187,7 @@ std::string LxcMirror() {
   if (Env != nullptr && *Env != '\0') {
     return BaseUrl(Env);
   }
-  auto Config = LoadRegistryConfig();
+  auto Config = LoadMirrorConfig();
   auto Configured = Config.find("lxc_mirror");
   if (Configured != Config.end()) {
     return BaseUrl(Configured->second);
@@ -478,6 +450,9 @@ const Json *SelectManifestForArch(const Json &Index,
 }
 
 } // namespace
+
+std::string ResolveDockerMirror() { return DockerMirror(); }
+std::string ResolveLxcMirror() { return LxcMirror(); }
 
 void PullDockerImage(const std::string &Image, const std::string &Tag,
                      const std::string &ContainerDir) {

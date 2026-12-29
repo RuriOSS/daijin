@@ -20,7 +20,11 @@ daijin install lxc <distro> <version> [--backend proot] [--name NAME]
 daijin list
 daijin run <name>
 daijin remove <name>
-daijin config <name> [--backend proot] [--extra-args "args"] [--container-dir PATH]
+daijin config container <name> [--backend proot] [--extra-args "args"] [--container-dir PATH]
+daijin config mirror [show]
+daijin config mirror set <docker|lxc> <url> [--global]
+daijin config mirror unset <docker|lxc> [--global]
+daijin config mirror reset [--global]
 daijin register <name> <path> [--backend proot]
 daijin clean-rootfs
 daijin proot -r <dir> [-e "extra args"] [COMMAND...]
@@ -36,6 +40,16 @@ Mirror sources can be configured in `$PREFIX/etc/daijin/config.json` (or `$HOME/
 }
 ```
 Environment variables `DAIJIN_DOCKER_MIRROR` and `DAIJIN_LXC_MIRROR` take precedence over the config file.
+
+Mirror sources can also be managed with `daijin config mirror`:
+```sh
+daijin config mirror show
+daijin config mirror set docker registry-1.docker.io
+daijin config mirror set lxc images.linuxcontainers.org
+daijin config mirror set docker https://mirror.example.com --global
+daijin config mirror unset docker
+daijin config mirror reset
+```
 
 #TODO: dummy files used by proot container are too old.
 

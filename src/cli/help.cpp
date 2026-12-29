@@ -43,7 +43,17 @@ std::string HelpText() {
   Help += HelpEntry("register <name> <path>",
                     "Register an existing rootfs directory");
   Help += HelpEntry("list", "List containers");
-  Help += HelpEntry("config <name>", "View or modify container configuration");
+  Help += HelpEntry("config container <name>",
+                    "View or modify container configuration");
+  Help += HelpEntry("config mirror [show]",
+                    "Show effective mirror sources");
+  Help += HelpEntry("config mirror set <docker|lxc> <url>",
+                    "Set a mirror source in user config");
+  Help += HelpEntry("config mirror <docker|lxc> <url>",
+                    "Shortcut for config mirror set");
+  Help += HelpEntry("config mirror unset <docker|lxc>",
+                    "Remove a mirror override");
+  Help += HelpEntry("config mirror reset", "Remove all mirror overrides");
   Help += HelpEntry("clean-rootfs", "Clean cached rootfs files");
   Help += HelpEntry("proot", "Run a proot container");
   Help += HelpEntry("help", "Show this help message");
@@ -55,6 +65,8 @@ std::string HelpText() {
   Help += HelpEntry("-e, --extra-args <args>",
                     "Extra arguments passed to the backend");
   Help += HelpEntry("--container-dir <path>", "Container rootfs directory");
+  Help += HelpEntry("-g, --global",
+                    "Use global mirror config instead of user config");
   Help += HelpEntry("-r, --root-dir <path>", "Container rootfs directory");
   Help += HelpEntry("-h, --help", "Show this help message");
   Help += HelpEntry("-v, --version", "Show version information");

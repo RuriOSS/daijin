@@ -17,6 +17,7 @@
 #include "system/strings.hpp"
 #include "core/commands.hpp"
 #include "core/config.hpp"
+#include "backend/registry.hpp"
 #include "core/create.hpp"
 #include "dfmt.hpp"
 #include "cli/help.hpp"
@@ -25,6 +26,8 @@
 #include "core/pull.hpp"
 
 #include <algorithm>
+#include <iostream>
+#include <nlohmann/json.hpp>
 #include <array>
 #include <stdexcept>
 #include <string>
@@ -117,14 +120,14 @@ int HandleList(const std::vector<std::string> &Rest) {
   return 0;
 }
 
-int HandleConfig(const std::vector<std::string> &Rest) {
+int HandleContainerConfig(const std::vector<std::string> &Rest) {
   static const std::vector<OptionSpec> Specs = {
       {"--backend", ""},
       {"--extra-args", "-e"},
       {"--container-dir", ""}};
   ParsedArguments Parsed = ParseOptions(Rest, Specs);
   if (Parsed.Positionals.size() != 1) {
-    throw std::runtime_error("config requires <name>");
+    throw std::runtime_error("config container requires <name>");
   }
   ContainerConfigUpdate Update;
   if (Parsed.Has("--backend")) {
@@ -138,6 +141,108 @@ int HandleConfig(const std::vector<std::string> &Rest) {
   }
   ConfigureContainer(Trim(Parsed.Positionals[0]), Update);
   return 0;
+}
+
+int HandleMirrorConfig(const std::vector<std::string> &Rest) {
+  bool Global = false;
+  std::vector<std::string> Args;
+  for (const auto &Token : Rest) {
+    if (Token == "--global" || Token == "-g") {
+      Global = true;
+    } else {
+      Args.push_back(Token);
+    }
+  }
+  const std::string ConfigPath = Global ? Paths::Config : Paths::UserConfig;
+
+  auto Show = []() {
+    nlohmann::json Out;
+    Out["docker_mirror"] = ResolveDockerMirror();
+    Out["lxc_mirror"] = ResolveLxcMirror();
+    std::cout << Out.dump(2) << "\n";
+  };
+
+  auto ValidMirrorName = [](const std::string &Name) {
+    return Name == "docker" || Name == "lxc";
+  };
+
+  std::string Action = Args.empty() ? "show" : Args[0];
+  if (Action == "show" || Action == "list") {
+    if ((Action == "show" && Args.size() > 1) ||
+        (Action == "list" && Args.size() != 1)) {
+      throw std::runtime_error("config mirror show takes no arguments");
+    }
+    Show();
+    return 0;
+  }
+  if (Action == "reset") {
+    if (Args.size() != 1) {
+      throw std::runtime_error("config mirror reset takes no arguments");
+    }
+    UpdateMirrorConfig(ConfigPath, std::nullopt, std::nullopt, true, true);
+    dfmt::Info() << "Reset mirror configuration in " << ConfigPath;
+    return 0;
+  }
+  if (Action == "unset") {
+    if (Args.size() != 2 || !ValidMirrorName(Args[1])) {
+      throw std::runtime_error(
+          "usage: daijin config mirror unset <docker|lxc> [--global]");
+    }
+    const bool Docker = Args[1] == "docker";
+    UpdateMirrorConfig(ConfigPath, std::nullopt, std::nullopt, Docker, !Docker);
+    dfmt::Info() << "Unset " << Args[1] << " mirror in " << ConfigPath;
+    return 0;
+  }
+
+  std::string Service;
+  std::string Url;
+  if (Action == "set") {
+    if (Args.size() != 3 || !ValidMirrorName(Args[1])) {
+      throw std::runtime_error(
+          "usage: daijin config mirror set <docker|lxc> <url> [--global]");
+    }
+    Service = Args[1];
+    Url = Trim(Args[2]);
+  } else if (ValidMirrorName(Action)) {
+    if (Args.size() != 2) {
+      throw std::runtime_error(
+          "usage: daijin config mirror <docker|lxc> <url> [--global]");
+    }
+    Service = Action;
+    Url = Trim(Args[1]);
+  } else {
+    throw std::runtime_error("Unknown config target: " + Action);
+  }
+  if (Url.empty()) {
+    throw std::runtime_error("Mirror URL cannot be empty");
+  }
+  if (Service == "docker") {
+    UpdateMirrorConfig(ConfigPath, Url, std::nullopt);
+  } else {
+    UpdateMirrorConfig(ConfigPath, std::nullopt, Url);
+  }
+  dfmt::Info() << "Set " << Service << " mirror to " << Url << " in "
+               << ConfigPath;
+  return 0;
+}
+
+int HandleConfig(const std::vector<std::string> &Rest) {
+  if (Rest.empty()) {
+    throw std::runtime_error("config requires <name> or a subcommand");
+  }
+  if (Rest[0] == "mirror") {
+    std::vector<std::string> Sub(Rest.begin() + 1, Rest.end());
+    return HandleMirrorConfig(Sub);
+  }
+  if (Rest[0] == "container") {
+    std::vector<std::string> Sub(Rest.begin() + 1, Rest.end());
+    if (Sub.empty()) {
+      throw std::runtime_error("config container requires <name>");
+    }
+    return HandleContainerConfig(Sub);
+  }
+  // Backward-compatible form: daijin config <name> ...
+  return HandleContainerConfig(Rest);
 }
 
 int HandleCleanRootfs(const std::vector<std::string> &Rest) {
