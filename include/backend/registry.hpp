@@ -27,4 +27,8 @@ void PullDockerImage(const std::string &Image, const std::string &Tag,
 void PullLxcImage(const std::string &Distro, const std::string &Version,
                   const std::string &ContainerDir);
 
+// Resolves the effective mirror URL from env, config files, or defaults.
+std::string ResolveDockerMirror();
+std::string ResolveLxcMirror();
+
 } // namespace Daijin

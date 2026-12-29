@@ -16,3 +16,4 @@ Daijin 1.6
 - JSON handling uses nlohmann/json from the Bazel Central Registry.
 - Mirror configuration uses JSON files (`config.json`).
 - Container configuration files use JSON (`containers/<name>.json`).
+- Refactored `config` into container/mirror subcommands with mirror switching.

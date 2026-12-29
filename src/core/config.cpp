@@ -14,6 +14,7 @@
 #include "core/config.hpp"
 
 #include "core/paths.hpp"
+#include "system/strings.hpp"
 
 #include <algorithm>
 #include <filesystem>
@@ -62,6 +63,75 @@ std::string SerializeContainerConfig(const ContainerConfig &Config) {
   Root["container_dir"] = Config.ContainerDir;
   Root["extra_args"] = Config.ExtraArgs;
   return Root.dump(2) + "\n";
+}
+
+std::map<std::string, std::string> LoadMirrorConfig() {
+  std::map<std::string, std::string> Values;
+  const std::string PathsToRead[] = {Paths::Config, Paths::UserConfig};
+  for (const auto &ConfigPath : PathsToRead) {
+    std::ifstream In(ConfigPath);
+    if (!In) {
+      continue;
+    }
+    Json Root = Json::parse(In, nullptr, false);
+    if (Root.is_discarded() || !Root.is_object()) {
+      continue;
+    }
+    for (const char *Key : {"docker_mirror", "lxc_mirror"}) {
+      auto It = Root.find(Key);
+      if (It == Root.end() || !It->is_string()) {
+        continue;
+      }
+      std::string Value = Trim(It->get<std::string>());
+      if (!Value.empty()) {
+        Values[Key] = Value;
+      }
+    }
+  }
+  return Values;
+}
+
+void UpdateMirrorConfig(const std::string &Path,
+                        const std::optional<std::string> &DockerMirror,
+                        const std::optional<std::string> &LxcMirror,
+                        bool UnsetDocker, bool UnsetLxc) {
+  Json Root = Json::object();
+  std::ifstream In(Path);
+  if (In) {
+    Root = Json::parse(In, nullptr, false);
+    if (Root.is_discarded() || !Root.is_object()) {
+      throw std::runtime_error("Failed to read config: " + Path);
+    }
+  }
+  if (DockerMirror.has_value()) {
+    Root["docker_mirror"] = *DockerMirror;
+  }
+  if (LxcMirror.has_value()) {
+    Root["lxc_mirror"] = *LxcMirror;
+  }
+  if (UnsetDocker) {
+    Root.erase("docker_mirror");
+  }
+  if (UnsetLxc) {
+    Root.erase("lxc_mirror");
+  }
+  std::filesystem::path Parent = std::filesystem::path(Path).parent_path();
+  if (!Parent.empty()) {
+    std::error_code Ec;
+    std::filesystem::create_directories(Parent, Ec);
+    if (Ec) {
+      throw std::runtime_error("Failed to create config directory: " +
+                               Ec.message());
+    }
+  }
+  std::ofstream File(Path, std::ios::binary | std::ios::trunc);
+  if (!File) {
+    throw std::runtime_error("Failed to update config: " + Path);
+  }
+  File << Root.dump(2) << "\n";
+  if (!File) {
+    throw std::runtime_error("Failed to update config: " + Path);
+  }
 }
 
 void LoadContainerConfig(const std::string &Path, ContainerConfig &Config) {
