@@ -13,13 +13,9 @@
 // limitations under the License.
 #include "image/mirror.hpp"
 
-#include <unistd.h>
+#include <sys/system_properties.h>
 
-#include <algorithm>
 #include <cstdlib>
-#include <cstring>
-#include <ctime>
-#include <fstream>
 #include <string>
 
 #include "config/config.hpp"
@@ -47,8 +43,12 @@ bool IsChinaTimeZoneName(const std::string& Zone) {
       "Asia/Kashgar",  "Asia/Hong_Kong", "Asia/Macau",  "PRC",
       "CST-8",
   };
-  return std::find(std::begin(KChinaZones), std::end(KChinaZones), Zone) !=
-         std::end(KChinaZones);
+  for (const char* z : KChinaZones) {
+    if (Zone == z) {
+      return true;
+    }
+  }
+  return false;
 }
 
 std::string NormalizeTimeZone(std::string Zone) {
@@ -65,39 +65,12 @@ bool IsMainlandChinaRegion() {
     if (IsChinaTimeZoneName(NormalizeTimeZone(TzEnv))) {
       return true;
     }
-  } else {
-    std::ifstream ZoneFile("/etc/timezone");
-    std::string Zone;
-    if (ZoneFile && std::getline(ZoneFile, Zone)) {
-      if (IsChinaTimeZoneName(NormalizeTimeZone(Zone))) {
-        return true;
-      }
-    }
-    char Target[4096];
-    ssize_t Length = ::readlink("/etc/localtime", Target, sizeof(Target) - 1);
-    if (Length > 0) {
-      Target[Length] = '\0';
-      std::string ZonePath(Target);
-      if (IsChinaTimeZoneName(NormalizeTimeZone(ZonePath)) ||
-          ZonePath.find("/Asia/Shanghai") != std::string::npos ||
-          ZonePath.find("/Asia/Chongqing") != std::string::npos ||
-          ZonePath.find("/Asia/Harbin") != std::string::npos ||
-          ZonePath.find("/Asia/Urumqi") != std::string::npos ||
-          ZonePath.find("/Asia/Kashgar") != std::string::npos ||
-          ZonePath.find("/PRC") != std::string::npos) {
-        return true;
-      }
-    }
   }
 
-  std::time_t Now = std::time(nullptr);
-  struct tm Local{};
-  if (::localtime_r(&Now, &Local) != nullptr) {
-    char Offset[16];
-    if (std::strftime(Offset, sizeof(Offset), "%z", &Local) > 0 &&
-        std::strcmp(Offset, "+0800") == 0) {
-      return true;
-    }
+  char value[PROP_VALUE_MAX] = {0};
+  int len = __system_property_get("persist.sys.timezone", value);
+  if (len > 0) {
+    return IsChinaTimeZoneName(NormalizeTimeZone(value));
   }
   return false;
 }
