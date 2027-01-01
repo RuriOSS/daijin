@@ -112,9 +112,6 @@ std::string DockerMirror() {
   if (Configured != Config.end()) {
     return BaseUrl(Configured->second);
   }
-  if (IsMainlandChinaRegion()) {
-    return BaseUrl("docker.mirrors.tuna.tsinghua.edu.cn");
-  }
   return "https://registry-1.docker.io";
 }
 
