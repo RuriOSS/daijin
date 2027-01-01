@@ -37,21 +37,20 @@ constexpr uint32_t RotateRight(uint32_t Value, unsigned int Bits) {
   return (Value >> Bits) | (Value << (32 - Bits));
 }
 
-uint32_t LoadBigEndian(const uint8_t *Data) {
+uint32_t LoadBigEndian(const uint8_t* Data) {
   return (static_cast<uint32_t>(Data[0]) << 24) |
          (static_cast<uint32_t>(Data[1]) << 16) |
-         (static_cast<uint32_t>(Data[2]) << 8) |
-         static_cast<uint32_t>(Data[3]);
+         (static_cast<uint32_t>(Data[2]) << 8) | static_cast<uint32_t>(Data[3]);
 }
 
-void StoreBigEndian(uint8_t *Out, uint32_t Value) {
+void StoreBigEndian(uint8_t* Out, uint32_t Value) {
   Out[0] = static_cast<uint8_t>(Value >> 24);
   Out[1] = static_cast<uint8_t>(Value >> 16);
   Out[2] = static_cast<uint8_t>(Value >> 8);
   Out[3] = static_cast<uint8_t>(Value);
 }
 
-} // namespace
+}  // namespace
 
 Sha256::Sha256() {
   State = {0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
@@ -64,12 +63,10 @@ void Sha256::Transform(const uint8_t Block[64]) {
     W[I] = LoadBigEndian(Block + I * 4);
   }
   for (size_t I = 16; I < 64; ++I) {
-    const uint32_t S0 =
-        RotateRight(W[I - 15], 7) ^ RotateRight(W[I - 15], 18) ^
-        (W[I - 15] >> 3);
-    const uint32_t S1 =
-        RotateRight(W[I - 2], 17) ^ RotateRight(W[I - 2], 19) ^
-        (W[I - 2] >> 10);
+    const uint32_t S0 = RotateRight(W[I - 15], 7) ^ RotateRight(W[I - 15], 18) ^
+                        (W[I - 15] >> 3);
+    const uint32_t S1 = RotateRight(W[I - 2], 17) ^ RotateRight(W[I - 2], 19) ^
+                        (W[I - 2] >> 10);
     W[I] = W[I - 16] + S0 + W[I - 7] + S1;
   }
 
@@ -83,12 +80,12 @@ void Sha256::Transform(const uint8_t Block[64]) {
   uint32_t H = State[7];
 
   for (size_t I = 0; I < 64; ++I) {
-    const uint32_t S1 = RotateRight(E, 6) ^ RotateRight(E, 11) ^
-                        RotateRight(E, 25);
+    const uint32_t S1 =
+        RotateRight(E, 6) ^ RotateRight(E, 11) ^ RotateRight(E, 25);
     const uint32_t Ch = (E & F) ^ (~E & G);
     const uint32_t Temp1 = H + S1 + Ch + K[I] + W[I];
-    const uint32_t S0 = RotateRight(A, 2) ^ RotateRight(A, 13) ^
-                        RotateRight(A, 22);
+    const uint32_t S0 =
+        RotateRight(A, 2) ^ RotateRight(A, 13) ^ RotateRight(A, 22);
     const uint32_t Maj = (A & B) ^ (A & C) ^ (B & C);
     const uint32_t Temp2 = S0 + Maj;
 
@@ -112,8 +109,8 @@ void Sha256::Transform(const uint8_t Block[64]) {
   State[7] += H;
 }
 
-void Sha256::Update(const void *Data, size_t Size) {
-  const auto *Bytes = static_cast<const uint8_t *>(Data);
+void Sha256::Update(const void* Data, size_t Size) {
+  const auto* Bytes = static_cast<const uint8_t*>(Data);
   TotalBytes += Size;
 
   if (BufferSize > 0) {
@@ -164,4 +161,4 @@ std::string Sha256::FinalHex() {
   return Out;
 }
 
-} // namespace Daijin
+}  // namespace Daijin

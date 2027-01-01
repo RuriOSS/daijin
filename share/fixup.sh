@@ -29,9 +29,13 @@ if ! command -v groupadd >/dev/null 2>&1; then
       _gid=""
       while [ "$#" -gt 0 ]; do
         case "$1" in
-          -g) _gid="$2"; shift 2 ;;
-          -*) shift ;;
-          *) _name="$1"; shift ;;
+        -g)
+          _gid="$2"; shift 2
+          ;;
+        -*) shift ;;
+        *)
+          _name="$1"; shift
+          ;;
         esac
       done
       [ -n "$_name" ] || return 1
@@ -52,11 +56,15 @@ if ! command -v usermod >/dev/null 2>&1; then
       _groups=""
       while [ "$#" -gt 0 ]; do
         case "$1" in
-          -a) shift ;;
-          -G) _groups="$2"; shift 2 ;;
-          -g) shift 2 ;;
-          -*) shift ;;
-          *) _user="$1"; shift ;;
+        -a) shift ;;
+        -G)
+          _groups="$2"; shift 2
+          ;;
+        -g) shift 2 ;;
+        -*) shift ;;
+        *)
+          _user="$1"; shift
+          ;;
         esac
       done
       [ -n "$_user" ] || return 1

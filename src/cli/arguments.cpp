@@ -22,17 +22,17 @@ bool ParsedArguments::Has(std::string_view Name) const {
 }
 
 std::string ParsedArguments::Get(std::string_view Name,
-                                 const std::string &Default) const {
+                                 const std::string& Default) const {
   auto It = Values.find(std::string(Name));
   return It == Values.end() ? Default : It->second;
 }
 
-ParsedArguments ParseOptions(const std::vector<std::string> &Args,
-                             const std::vector<OptionSpec> &Specs,
+ParsedArguments ParseOptions(const std::vector<std::string>& Args,
+                             const std::vector<OptionSpec>& Specs,
                              bool StopAtFirstPositional) {
   ParsedArguments Parsed;
   for (size_t I = 0; I < Args.size();) {
-    const std::string &Token = Args[I];
+    const std::string& Token = Args[I];
     if (Token == "--") {
       Parsed.Positionals.insert(
           Parsed.Positionals.end(),
@@ -52,10 +52,9 @@ ParsedArguments ParseOptions(const std::vector<std::string> &Args,
         Value = Token.substr(Equals + 1);
         HasInlineValue = true;
       }
-      const OptionSpec *Matched = nullptr;
-      for (const auto &Spec : Specs) {
-        if (Name == Spec.Name ||
-            (!Spec.Alias.empty() && Name == Spec.Alias)) {
+      const OptionSpec* Matched = nullptr;
+      for (const auto& Spec : Specs) {
+        if (Name == Spec.Name || (!Spec.Alias.empty() && Name == Spec.Alias)) {
           Matched = &Spec;
           break;
         }
@@ -74,9 +73,9 @@ ParsedArguments ParseOptions(const std::vector<std::string> &Args,
       continue;
     }
     if (StopAtFirstPositional) {
-      Parsed.Positionals.insert(
-          Parsed.Positionals.end(),
-          Args.begin() + static_cast<std::ptrdiff_t>(I), Args.end());
+      Parsed.Positionals.insert(Parsed.Positionals.end(),
+                                Args.begin() + static_cast<std::ptrdiff_t>(I),
+                                Args.end());
       break;
     }
     Parsed.Positionals.push_back(Token);
@@ -85,4 +84,4 @@ ParsedArguments ParseOptions(const std::vector<std::string> &Args,
   return Parsed;
 }
 
-} // namespace Daijin
+}  // namespace Daijin

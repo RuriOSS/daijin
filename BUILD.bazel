@@ -4,26 +4,29 @@ load("@platforms//host:constraints.bzl", "HOST_CONSTRAINTS")
 
 package(default_visibility = ["//visibility:public"])
 
+alias(
+    name = "format",
+    actual = "//tools:format",
+)
+
 cc_binary(
     name = "daijin",
-    srcs = glob([
-        "include/**/*.hpp",
-        "src/**/*.hpp",
-    ]) + [
+    srcs = glob(["src/**/*.hpp"]) + [
         "src/main.cpp",
+        "src/backend/guest.cpp",
+        "src/backend/procfs.cpp",
+        "src/backend/proot.cpp",
         "src/cli/arguments.cpp",
         "src/cli/command_line.cpp",
         "src/cli/help.cpp",
-        "src/core/commands.cpp",
-        "src/core/config.cpp",
-        "src/core/create.cpp",
-        "src/core/fixup.cpp",
-        "src/core/guest.cpp",
-        "src/core/pull.cpp",
-        "src/backend/download.cpp",
-        "src/backend/procfs.cpp",
-        "src/backend/proot.cpp",
-        "src/backend/registry.cpp",
+        "src/config/config.cpp",
+        "src/container/commands.cpp",
+        "src/container/create.cpp",
+        "src/container/fixup.cpp",
+        "src/image/download.cpp",
+        "src/image/mirror.cpp",
+        "src/image/pull.cpp",
+        "src/image/registry.cpp",
         "src/system/archive.cpp",
         "src/system/environment.cpp",
         "src/system/filesystem.cpp",
@@ -45,7 +48,7 @@ cc_binary(
         "-DDAIJIN_FIXUP_SCRIPT=\\\"share/fixup.sh\\\"",
         "-DDAIJIN_PROC_ARCHIVE=\\\"share/proc.tar.xz\\\"",
     ],
-    includes = ["include"],
+    includes = ["src"],
     deps = [
         "//libdfmt:dfmt",
         "@libarchive//libarchive:archive",

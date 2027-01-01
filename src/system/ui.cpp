@@ -13,17 +13,18 @@
 // limitations under the License.
 #include "system/ui.hpp"
 
-#include <cstdio>
-#include <iostream>
 #include <sys/ioctl.h>
 #include <unistd.h>
+
+#include <cstdio>
+#include <iostream>
 
 namespace Daijin::Ui {
 namespace {
 
 double LastProgress = -1.0;
 
-} // namespace
+}  // namespace
 
 void ResetProgress() { LastProgress = -1.0; }
 
@@ -41,7 +42,7 @@ void ShowProgress(double Fraction) {
     return;
   }
   LastProgress = Fraction;
-  struct winsize Size {};
+  struct winsize Size{};
   unsigned short Width = 40;
   if (::ioctl(STDOUT_FILENO, TIOCGWINSZ, &Size) == 0 && Size.ws_col > 20) {
     Width = static_cast<unsigned short>(Size.ws_col - 12);
@@ -72,4 +73,4 @@ void AbortProgress() {
   ResetProgress();
 }
 
-} // namespace Daijin::Ui
+}  // namespace Daijin::Ui
